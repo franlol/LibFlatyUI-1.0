@@ -25,7 +25,7 @@ in every state. Working on the lib: see [AGENTS.md](AGENTS.md).
 Controls: `Button`, `Buttons`, `IconButton`, `Menu`, `Confirm`, `Check`, `CheckGroup`, `Switch`,
 `Slider`, `Segmented`, `Tiles`, `Dropdown`, `Swatch`, `Input`, `SearchBox`, `CodeBox`, `Note`,
 `Heading`, `Separator`, `List`,
-`Card`, `Page`, `Split`, `Tabs`, `Dialog`, `Window`. The header of `LibFlatyUI-1.0.lua`
+`Card`, `Page`, `Split`, `Tabs`, `Steps`, `Stage`, `Dialog`, `Mover`, `Window`. The header of `LibFlatyUI-1.0.lua`
 documents the options every control accepts.
 
 `List` is one widget for every list: a fixed-height box that scrolls, with

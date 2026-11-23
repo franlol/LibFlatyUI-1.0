@@ -56,6 +56,10 @@ win:Select("general")
 | One choice of 4 or more, or a list that changes | `Dropdown` | `Segmented` |
 | A font or texture | `Dropdown` with `UI.MediaList(kind)` | your own list of paths |
 | One choice that is best seen (a shape, a style) | `Tiles` | `Dropdown` with names only |
+| A choice best seen as the real thing (a styled tooltip, a bar) | `Tiles` with `draw` | a picture of it |
+| A live sample of what the settings change | `Stage` (in a card, or in `win:AddSide`) | a screenshot texture |
+| A guided setup in a few steps (first run) | `Steps` + `Buttons` (Back / Next) | `Tabs` |
+| Placing something on the screen | `Mover` | X / Y sliders alone |
 | A color | `Swatch` | |
 | A short text (name, label) | `Input` | `CodeBox` |
 | Long or multi-line text (code, import string) | `CodeBox` | `Input` |
@@ -201,7 +205,23 @@ choices side by side. `options = { { value, label }, ... }`. `label` can be nil.
 as pictures with their name under them, spread across the row (shapes,
 styles). `options = { { value, label, texture }, ... }` or a function that
 returns it; `texture` is a file or atlas, grey and the brand color when picked.
-`opts.size` is the tile's side (40).
+`opts.size` is the tile's side (40); `opts.width` and `opts.height` make it
+not square.
+
+**Live tiles:** with `opts.draw(holder, value, picked)` a tile shows a real
+sample instead of a texture. `holder` is a frame filling the tile; build the
+sample in it the first time and update it on later calls (it runs on every
+refresh). Tiles not picked are dimmed and light up on hover. Frames in the
+holder must not take the mouse.
+
+```lua
+card:Add(UI.Tiles(card, "Look", { { "flat", "Flat" }, { "blizzard", "Blizzard" } },
+    function() return db.look end, function(v) db.look = v end,
+    { width = 150, height = 70, draw = function(holder, value)
+        holder.tip = holder.tip or MakeSampleTooltip(holder)
+        StyleTooltip(holder.tip, value)
+    end }))
+```
 
 **`UI.Dropdown(parent, label, options, get, set, opts)`**: a list of choices.
 `options = { { value, label, font, texture }, ... }` or a function that
@@ -303,6 +323,26 @@ one on the left (usually a `List` to pick from) and the rest on the right.
 `list = { { key, label }, ... }`, `tabs:Select(key)`. Not a row: inside a card,
 put it in a `UI.Row(card, 26)` and give the rows of each tab a `showIf`.
 
+**`UI.Steps(parent, list, get, set, opts)`** (row): the steps of a guided
+setup, numbered, joined by a line. `list = { { key, label }, ... }`, `get()`
+returns the current step. Steps before it show a tick and can be clicked to
+go back (`set(key)`); later steps only with `opts.free = true`. Put the Back /
+Next buttons in a `Buttons` row and show each step's rows with `showIf`.
+
+**`UI.Stage(parent, opts)`** (row): a dark box with a soft accent light, for
+a live sample of what the settings change (a tooltip, a bar). Build the
+sample in `stage.body` and update it in `opts.refresh(body)`, which runs on
+every refresh while the stage is visible. `opts.tabs = { { key, label } }` +
+`opts.onTab(key)` add tabs on top to switch samples (`stage.tabs`).
+`opts.height` (200) sets its height in a card. To keep it beside every page,
+put it in `win:AddSide`:
+
+```lua
+local side = win:AddSide(260)
+local stage = UI.Stage(side, { tabs = SAMPLES, onTab = ShowSample, refresh = UpdateSample })
+stage:SetAllPoints()
+```
+
 ### Window and dialogs
 
 **`UI.Window(opts)`**: the settings window: header, navigation on the left,
@@ -313,8 +353,21 @@ navWidth, logo, status = false }`. With `name`, Escape closes it.
 - `win:AddSection(label)`: small caption between nav buttons.
 - `win:AddHeaderButton(label, onClick, isOn, tip)`: button in the header;
   `isOn()` lights it.
+- `win:AddSide(width, showIf)`: a column on the right of the pages, usually
+  for a `Stage`. `showIf()` false hides it and gives its room back to the
+  pages; it is checked on every page change and refresh.
+- `navWidth = 0`: no navigation, for a small window such as a first-run
+  setup.
 - `win:Select(key)`, `win:Toggle()`, `win:SetSubtitle(text)`,
   `win:SetStatus(text)`.
+
+**`UI.Mover(opts)`**: a box on the screen that the user drags to place
+something, such as a fixed anchor. It shows its label and the offset.
+Arrow keys move it 1 px (Shift: 10); Escape, Enter or its x finish.
+`opts = { label, width, height, point, get, set, onDone }`: `point` is the
+point that is saved (default `"CENTER"`), `get()` returns its `x, y` offset
+from the same point of the screen, `set(x, y)` runs on every move. Call
+`mover:Show()` from a button.
 
 **`UI.Dialog(text, acceptText, onAccept, cancelText)`**: centered question
 that darkens the screen. Escape or Cancel closes it.

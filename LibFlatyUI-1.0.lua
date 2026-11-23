@@ -37,7 +37,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 20
+local MAJOR, MINOR = "LibFlatyUI-1.0", 21
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -1149,13 +1149,23 @@ function lib:New(theme)
     -- options = { { value, label, texture }, ... } or a function that returns
     -- it. texture: a file or an atlas; grey, and the brand color when picked.
     -- opts.size: the tile's side (default 40)
+    -- opts.width, opts.height: a tile that is not square
+    -- opts.draw(holder, value, picked): live tiles. Instead of a texture each
+    --   tile shows what draw builds in holder (a frame filling the tile): a
+    --   real sample such as a styled tooltip. Called on every refresh; keep
+    --   what you build in holder and update it. Frames in it must not take
+    --   the mouse, so the click reaches the tile. Tiles not picked are dimmed.
     ---------------------------------------------------------------------------
+    local DIM = 0.55   -- live tiles not picked
+
     function UI.Tiles(parent, label, options, get, set, opts)
         opts = opts or {}
         opts.label = label
-        local size = opts.size or 40
+        local tw = opts.width or opts.size or 40
+        local th = opts.height or opts.size or 40
+        local draw = opts.draw
         local top = label and -16 or 0
-        local r = Row(parent, (label and 16 or 0) + size + 18, opts)
+        local r = Row(parent, (label and 16 or 0) + th + 18, opts)
         if label then
             r.label = UI.Text(r, label)
             r.label:SetPoint("TOPLEFT")
@@ -1170,18 +1180,29 @@ function lib:New(theme)
             local c = picked and A or T.muted
             t.borderColor = picked and { A[1], A[2], A[3], 1 } or T.border
             t:SetBackdropBorderColor(unpack(t.borderColor))
-            t.pic:SetVertexColor(c[1], c[2], c[3], 1)
+            if draw then
+                t.holder:SetAlpha(picked and 1 or DIM)
+            else
+                t.pic:SetVertexColor(c[1], c[2], c[3], 1)
+            end
             t.name:SetTextColor(unpack(picked and T.text or T.muted))
         end
         local function Tile(i)
             local t = r.tiles[i]
             if t then return t end
             t = CreateFrame("Button", nil, r, "BackdropTemplate")
-            t:SetSize(size, size)
+            t:SetSize(tw, th)
             UI.Backdrop(t, T.field, T.border)
             t.pic = t:CreateTexture(nil, "ARTWORK")
             t.pic:SetPoint("TOPLEFT", 6, -6)
             t.pic:SetPoint("BOTTOMRIGHT", -6, 6)
+            if draw then
+                t.pic:Hide()
+                t.holder = CreateFrame("Frame", nil, t)
+                t.holder:SetPoint("TOPLEFT", 1, -1)
+                t.holder:SetPoint("BOTTOMRIGHT", -1, 1)
+                t.holder:SetFrameLevel(t:GetFrameLevel() + 1)
+            end
             t.name = UI.Text(r, "")
             t.name:SetJustifyH("CENTER")
             t.name:SetWordWrap(false)
@@ -1191,8 +1212,14 @@ function lib:New(theme)
                 r.Refresh()
                 Changed()
             end)
-            t:SetScript("OnEnter", function(self) Hover(self, true) end)
-            t:SetScript("OnLeave", function(self) Hover(self, false) end)
+            t:SetScript("OnEnter", function(self)
+                Hover(self, true)
+                if draw then self.holder:SetAlpha(1) end
+            end)
+            t:SetScript("OnLeave", function(self)
+                Hover(self, false)
+                if draw then self.holder:SetAlpha(self.value == get() and 1 or DIM) end
+            end)
             r.tiles[i] = t
             return t
         end
@@ -1217,7 +1244,9 @@ function lib:New(theme)
                 local t = Tile(i)
                 t.value = o[1]
                 t.name:SetText(o[2])
-                if o[3] and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(o[3]) then
+                if draw then
+                    draw(t.holder, o[1], o[1] == cur)
+                elseif o[3] and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(o[3]) then
                     t.pic:SetAtlas(o[3])
                 else
                     t.pic:SetTexture(o[3])
@@ -2834,6 +2863,147 @@ function lib:New(theme)
     end
 
     ---------------------------------------------------------------------------
+    -- Steps: the steps of a guided setup in order, the current one lit.
+    -- list = { { key, label }, ... }; get() -> current key; set(key) when the
+    -- user clicks a step. Steps before the current one show a tick and can
+    -- be clicked to go back; later ones only with opts.free = true.
+    ---------------------------------------------------------------------------
+    function UI.Steps(parent, list, get, set, opts)
+        opts = opts or {}
+        local r = Row(parent, 20, opts)
+        r.steps = {}
+        for i, s in ipairs(list) do
+            local b = CreateFrame("Button", nil, r)
+            b:SetHeight(20)
+            b.key = s[1]
+            b.box = CreateFrame("Frame", nil, b, "BackdropTemplate")
+            b.box:SetSize(18, 18)
+            b.box:SetPoint("LEFT")
+            UI.Backdrop(b.box, T.field, T.border)
+            b.num = UI.Text(b.box, tostring(i))
+            b.num:SetPoint("CENTER", 0, 0)
+            b.num:SetJustifyH("CENTER")
+            b.tick = NewTick(b.box, T.text)
+            b.label = UI.Text(b, s[2], T.titleFont)
+            b.label:SetPoint("LEFT", b.box, "RIGHT", 8, 0)
+            b.label:SetWordWrap(false)
+            b.line = r:CreateTexture(nil, "ARTWORK")
+            b.line:SetHeight(1)
+            b:SetScript("OnClick", function(self)
+                if not self.enabled then return end
+                set(self.key)
+                r.Refresh()
+                Changed()
+            end)
+            b:SetScript("OnEnter", function(self)
+                if self.enabled then
+                    self.label:SetTextColor(unpack(T.text))
+                    self.box:SetBackdropBorderColor(A[1], A[2], A[3], 1)
+                end
+            end)
+            b:SetScript("OnLeave", function() r.Refresh() end)
+            r.steps[i] = b
+        end
+        -- one cell per step; a line joins each label to the next step
+        r.OnWidth = function(w)
+            local n = #r.steps
+            local cell = w / math.max(n, 1)
+            for i, b in ipairs(r.steps) do
+                b:ClearAllPoints()
+                b:SetPoint("LEFT", r, "LEFT", (i - 1) * cell, 0)
+                local labelW = math.max(1, math.min(b.label:GetStringWidth(), cell - 26 - (i < n and 30 or 0)))
+                b.label:SetWidth(labelW)
+                b:SetWidth(26 + labelW)
+                b.line:ClearAllPoints()
+                if i < n then
+                    b.line:SetPoint("LEFT", b, "RIGHT", 10, 0)
+                    b.line:SetPoint("RIGHT", r, "LEFT", i * cell - 10, 0)
+                    b.line:Show()
+                else
+                    b.line:Hide()
+                end
+            end
+        end
+        r.Refresh = function()
+            local cur, at = get(), 1
+            for i, b in ipairs(r.steps) do
+                if b.key == cur then at = i end
+            end
+            for i, b in ipairs(r.steps) do
+                local done, now = i < at, i == at
+                b.enabled = done or (opts.free and not now) or false
+                if done then
+                    b.box:SetBackdropColor(A[1], A[2], A[3], 1)
+                    b.box:SetBackdropBorderColor(A[1], A[2], A[3], 1)
+                    b.label:SetTextColor(0.85, 0.85, 0.88)
+                elseif now then
+                    b.box:SetBackdropColor(A[1] * 0.3, A[2] * 0.3, A[3] * 0.3, 1)
+                    b.box:SetBackdropBorderColor(A[1], A[2], A[3], 1)
+                    b.label:SetTextColor(unpack(T.text))
+                else
+                    b.box:SetBackdropColor(unpack(T.field))
+                    b.box:SetBackdropBorderColor(unpack(T.border))
+                    b.label:SetTextColor(unpack(T.muted))
+                end
+                b.num:SetTextColor(unpack(now and T.text or T.muted))
+                b.num:SetShown(not done)
+                b.tick:SetShown(done)
+                if done then b.line:SetColorTexture(A[1], A[2], A[3], 0.6)
+                else b.line:SetColorTexture(1, 1, 1, 0.12) end
+            end
+        end
+        return Register(r)
+    end
+
+    ---------------------------------------------------------------------------
+    -- Stage: a dark box that shows a live sample (a tooltip, a frame), with
+    -- optional tabs above it to switch samples. It is a row, so it fits in a
+    -- card; or place it yourself (for example in win:AddSide).
+    --   opts.height            row height (default 200)
+    --   opts.tabs = { { key, label }, ... }, opts.onTab(key)   tabs on top
+    --   opts.refresh(body)     called on every refresh while it is visible
+    --   stage.body             the frame the sample goes in
+    --   stage.tabs             the tabs (stage.tabs:Select(key))
+    -- The sample is yours: build it in body, keep it, update it in refresh.
+    ---------------------------------------------------------------------------
+    function UI.Stage(parent, opts)
+        opts = opts or {}
+        local r = Row(parent, opts.height or 200, opts)
+        local top = 0
+        if opts.tabs then
+            r.tabs = UI.Tabs(r, opts.tabs, opts.onTab)
+            r.tabs:SetPoint("TOPLEFT")
+            r.tabs:SetPoint("TOPRIGHT")
+            top = 26 + 8
+        end
+        local box = CreateFrame("Frame", nil, r, "BackdropTemplate")
+        box:SetPoint("TOPLEFT", 0, -top)
+        box:SetPoint("BOTTOMRIGHT")
+        UI.Backdrop(box, T.fieldDark, T.cardBorder)
+        -- a soft brand-color light rising from the bottom
+        local light = box:CreateTexture(nil, "BORDER")
+        light:SetPoint("TOPLEFT", 1, -1)
+        light:SetPoint("BOTTOMRIGHT", -1, 1)
+        light:SetColorTexture(1, 1, 1, 1)
+        if not (CreateColor and pcall(light.SetGradient, light, "VERTICAL",
+            CreateColor(A[1], A[2], A[3], 0.1), CreateColor(A[1], A[2], A[3], 0))) then
+            light:SetColorTexture(A[1], A[2], A[3], 0.03)
+        end
+        r.box = box
+        r.body = CreateFrame("Frame", nil, box)
+        r.body:SetPoint("TOPLEFT", 1, -1)
+        r.body:SetPoint("BOTTOMRIGHT", -1, 1)
+        if opts.refresh then
+            r.Refresh = function()
+                if r:IsVisible() then opts.refresh(r.body) end
+            end
+            r:HookScript("OnShow", r.Refresh)
+            Register(r)
+        end
+        return r
+    end
+
+    ---------------------------------------------------------------------------
     -- Confirmation dialog over the screen (darkens what is behind)
     ---------------------------------------------------------------------------
     function UI.Dialog(text, acceptText, onAccept, cancelText)
@@ -2883,19 +3053,113 @@ function lib:New(theme)
     end
 
     ---------------------------------------------------------------------------
+    -- Mover: a box on the screen that the user drags to place something (a
+    -- fixed anchor). Arrow keys move it 1 px (Shift: 10 px). Escape, Enter
+    -- or its close button finish.
+    --   opts = { label, width, height,
+    --            point,       the point that is saved (default "CENTER")
+    --            get(),       -> x, y: offset of that point from the same
+    --                            point of the screen
+    --            set(x, y),   on every move
+    --            onDone() }   when it closes
+    --   local mover = UI.Mover(opts); mover:Show()
+    ---------------------------------------------------------------------------
+    local function PointXY(f, point)
+        local left, bottom, w, h = f:GetRect()
+        local x = point:find("LEFT") and left or point:find("RIGHT") and left + w or left + w / 2
+        local y = point:find("TOP") and bottom + h or point:find("BOTTOM") and bottom or bottom + h / 2
+        return x, y
+    end
+
+    function UI.Mover(opts)
+        local point = opts.point or "CENTER"
+        local m = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+        m:SetSize(opts.width or 200, opts.height or 80)
+        m:SetFrameStrata("FULLSCREEN_DIALOG")
+        m:SetClampedToScreen(true)
+        UI.Backdrop(m, { A[1] * 0.3, A[2] * 0.3, A[3] * 0.3, 0.75 }, { A[1], A[2], A[3], 1 })
+        m:EnableMouse(true)
+        m:SetMovable(true)
+        m:RegisterForDrag("LeftButton")
+        m:Hide()
+        local name = UI.Text(m, opts.label or "", T.titleFont, T.text)
+        name:SetPoint("CENTER", 0, 7)
+        name:SetJustifyH("CENTER")
+        local coords = UI.Text(m, "", T.labelFont, T.muted)
+        coords:SetPoint("TOP", name, "BOTTOM", 0, -4)
+        coords:SetJustifyH("CENTER")
+        local close = UI.IconButton(m, "close", 16, function() m:Hide() end)
+        close:SetPoint("TOPRIGHT", -4, -4)
+
+        local function Place(x, y)
+            x, y = math.floor(x + 0.5), math.floor(y + 0.5)
+            m:ClearAllPoints()
+            m:SetPoint(point, UIParent, point, x, y)
+            coords:SetText(("%d, %d"):format(x, y))
+            return x, y
+        end
+        local function Save()
+            local mx, my = PointXY(m, point)
+            local px, py = PointXY(UIParent, point)
+            local x, y = Place(mx - px, my - py)
+            if opts.set then opts.set(x, y) end
+        end
+        m:SetScript("OnDragStart", m.StartMoving)
+        m:SetScript("OnDragStop", function(self)
+            self:StopMovingOrSizing()
+            Save()
+        end)
+        m:EnableKeyboard(true)
+        m:SetScript("OnKeyDown", function(self, key)
+            local step = IsShiftKeyDown() and 10 or 1
+            local dx = (key == "LEFT" and -step) or (key == "RIGHT" and step) or 0
+            local dy = (key == "DOWN" and -step) or (key == "UP" and step) or 0
+            if dx ~= 0 or dy ~= 0 then
+                self:SetPropagateKeyboardInput(false)
+                local mx, my = PointXY(m, point)
+                local px, py = PointXY(UIParent, point)
+                local x, y = Place(mx - px + dx, my - py + dy)
+                if opts.set then opts.set(x, y) end
+            elseif key == "ESCAPE" or key == "ENTER" then
+                self:SetPropagateKeyboardInput(false)
+                self:Hide()
+            else
+                self:SetPropagateKeyboardInput(true)
+            end
+        end)
+        m:SetScript("OnShow", function()
+            local x, y = 0, 0
+            if opts.get then x, y = opts.get() end
+            Place(x or 0, y or 0)
+        end)
+        m:SetScript("OnHide", function()
+            m:StopMovingOrSizing()
+            if opts.onDone then opts.onDone() end
+        end)
+        return m
+    end
+
+    ---------------------------------------------------------------------------
     -- Window: header (logo, title, version, subtitle, buttons on the right),
     -- navigation buttons on the left, page area and an optional status line.
-    --   opts = { name, title, version, width, height, navWidth,
-    --            logo (texture path), status (false: no status line) }
+    --   opts = { name, title, version, width, height, navWidth (0: no
+    --            navigation), logo (texture path), status (false: no status
+    --            line) }
     --   win:AddNav(key, label, build, dot)  build(container) runs on first open;
     --                                       dot() -> true/false shows a dot
     --   win:AddSection(label)               small caption in the navigation
     --   win:AddHeaderButton(label, onClick, isOn, tip)  isOn() lights it up
+    --   win:AddSide(width, showIf)          a column on the right of the
+    --       pages (for a UI.Stage); returns its frame. showIf() -> false
+    --       hides it and gives its room back to the pages (checked on every
+    --       page change and refresh)
     --   win:Select(key), win:SetSubtitle(text), win:SetStatus(text)
     ---------------------------------------------------------------------------
     function UI.Window(opts)
         local W, H = opts.width or 760, opts.height or 606
         local NAV_W = opts.navWidth or 130
+        local LEFT = NAV_W > 0 and NAV_W + 10 + T.pageMargin or T.pageMargin
+        local BOTTOM = opts.status ~= false and 26 or 8
         local win = CreateFrame("Frame", opts.name, UIParent, "BackdropTemplate")
         win:SetSize(W, H)
         win:SetPoint("CENTER")
@@ -2982,8 +3246,26 @@ function lib:New(theme)
         local navY = -50
         local navs, pages, builders, order = {}, {}, {}, {}
         local area = CreateFrame("Frame", nil, win)
-        area:SetPoint("TOPLEFT", NAV_W + 10 + T.pageMargin, -50)
-        area:SetPoint("BOTTOMRIGHT", -T.pageMargin, opts.status ~= false and 26 or 8)
+        area:SetPoint("TOPLEFT", LEFT, -50)
+        area:SetPoint("BOTTOMRIGHT", -T.pageMargin, BOTTOM)
+
+        local side
+        local function PlaceSide()
+            if not side then return end
+            local on = not side.showIf or side.showIf() and true or false
+            side:SetShown(on)
+            area:SetPoint("BOTTOMRIGHT", -(T.pageMargin + (on and side:GetWidth() + T.cardGap or 0)), BOTTOM)
+        end
+        function win:AddSide(width, showIf)
+            side = side or CreateFrame("Frame", nil, win)
+            side:SetWidth(width)
+            side:ClearAllPoints()
+            side:SetPoint("TOPRIGHT", -T.pageMargin, -50)
+            side:SetPoint("BOTTOMRIGHT", -T.pageMargin, BOTTOM)
+            side.showIf = showIf
+            PlaceSide()
+            return side
+        end
 
         function win:AddSection(label)
             local t = UI.Text(win, label, "GameFontDisableSmall")
@@ -2992,6 +3274,7 @@ function lib:New(theme)
         end
 
         local function PaintNav()
+            PlaceSide()
             for key, nb in pairs(navs) do
                 local on = key == win.current
                 nb:SetBackdropColor(unpack(on and T.navSelected or T.nav))
@@ -3039,7 +3322,7 @@ function lib:New(theme)
         -- status line at the bottom
         if opts.status ~= false then
             local status = UI.Text(win, "", T.labelFont, T.muted)
-            status:SetPoint("BOTTOMLEFT", NAV_W + 10 + T.pageMargin, 9)
+            status:SetPoint("BOTTOMLEFT", LEFT, 9)
             function win:SetStatus(text) status:SetText(text or "") end
         else
             function win:SetStatus() end
