@@ -370,7 +370,9 @@ rows with `card:Add(row)`; they stack top to bottom.
 one on the left (usually a `List` to pick from) and the rest on the right.
 
 **`UI.Tabs(parent, list, onSelect)`**: text tabs with an accent underline.
-`list = { { key, label }, ... }`, `tabs:Select(key)`. Not a row: inside a card,
+`list = { { key, label, dot = fn }, ... }`, `tabs:Select(key)`. `dot()` returning
+true shows a small accent dot after the label (something new there, like an
+unread count); it updates on every refresh. Not a row: inside a card,
 put it in a `UI.Row(card, 26)` and give the rows of each tab a `showIf`.
 
 **`UI.Steps(parent, list, get, set, opts)`** (row): the steps of a guided

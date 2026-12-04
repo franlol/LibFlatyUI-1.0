@@ -37,7 +37,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 22
+local MAJOR, MINOR = "LibFlatyUI-1.0", 23
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -3036,19 +3036,32 @@ function lib:New(theme)
 
     ---------------------------------------------------------------------------
     -- Tabs: a row of text tabs with a brand-color underline.
-    -- list = { { key, label }, ... }; onSelect(key). tabs:Select(key)
+    -- list = { { key, label, dot = fn }, ... }; onSelect(key). tabs:Select(key)
+    -- dot() -> true shows a small accent dot after the label (something new
+    -- to see there); it updates on every refresh.
     ---------------------------------------------------------------------------
     function UI.Tabs(parent, list, onSelect)
         local bar = CreateFrame("Frame", nil, parent)
         bar:SetHeight(26)
         bar.buttons = {}
-        local x = 0
+        local x, dots = 0, false
         for _, t in ipairs(list) do
             local key = t[1]
             local b = CreateFrame("Button", nil, bar)
             b.text = UI.Text(b, t[2], T.titleFont, T.muted)
             b.text:SetPoint("CENTER")
             local w = b.text:GetStringWidth() + 22
+            if t.dot then
+                -- room for the dot; the label moves left to keep it centered
+                w = w + 8
+                b.text:SetPoint("CENTER", -4, 0)
+                b.dot = b:CreateTexture(nil, "OVERLAY")
+                b.dot:SetSize(5, 5)
+                b.dot:SetPoint("LEFT", b.text, "RIGHT", 4, 3)
+                b.dot:SetColorTexture(A[1], A[2], A[3], 1)
+                b.dotFn = t.dot
+                dots = true
+            end
             b:SetSize(w, 26)
             b:SetPoint("TOPLEFT", x, 0)
             x = x + w
@@ -3062,6 +3075,15 @@ function lib:New(theme)
             b:SetScript("OnClick", function() bar:Select(key) end)
             bar.buttons[key] = b
         end
+        function bar.Refresh()
+            for _, b in pairs(bar.buttons) do
+                if b.dot then b.dot:SetShown(b.dotFn() and true or false) end
+            end
+        end
+        if dots then
+            Register(bar)
+            bar.Refresh()
+        end
         local sep = bar:CreateTexture(nil, "ARTWORK")
         sep:SetPoint("BOTTOMLEFT")
         sep:SetPoint("BOTTOMRIGHT")
@@ -3074,6 +3096,7 @@ function lib:New(theme)
                 b.text:SetTextColor(unpack(k == key and T.text or T.muted))
             end
             if onSelect then onSelect(key) end
+            self.Refresh()
         end
         return bar
     end
