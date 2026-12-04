@@ -37,7 +37,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 21
+local MAJOR, MINOR = "LibFlatyUI-1.0", 22
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -680,9 +680,8 @@ function lib:New(theme)
     -- Buttons
     ---------------------------------------------------------------------------
     -- style: nil, "accent" (filled with the brand color) or "danger"
-    function UI.Button(parent, text, w, h, onClick, style)
-        local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
-        b:SetSize(w or 100, h or 20)
+    -- colors of a button style (also used to restyle a button later)
+    local function StyleButton(b, style)
         if style == "accent" then
             b.borderColor = { A[1], A[2], A[3], 1 }
             UI.Backdrop(b, { A[1] * 0.4, A[2] * 0.4, A[3] * 0.4, 1 }, b.borderColor)
@@ -690,6 +689,13 @@ function lib:New(theme)
             b.borderColor = T.border
             UI.Backdrop(b, T.button)
         end
+        if b.text then b.text:SetTextColor(unpack(style == "danger" and T.danger or T.text)) end
+    end
+
+    function UI.Button(parent, text, w, h, onClick, style)
+        local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+        b:SetSize(w or 100, h or 20)
+        StyleButton(b, style)
         b.text = UI.Text(b, text, T.labelFont, style == "danger" and T.danger or nil)
         b.text:SetPoint("CENTER")
         b.text:SetJustifyH("CENTER")
@@ -1899,6 +1905,35 @@ function lib:New(theme)
     --   opts.rowHeight             default 20
     --   opts.decorate(row, item, i) extra pieces per row (row.name, alias
     --                                 row.text)
+    -- Live lists (a feed of found things: auctions, loot...):
+    --
+    --   Row:  [icon] Name ......... secondary  cell  cell  TAG  [Action]
+    --                sub line
+    --
+    --   opts.nameColor(item)       -> { r, g, b }: name color (item quality)
+    --   opts.sub(item)             -> grey second line under the name (give
+    --                                 the list a rowHeight of 30 or more)
+    --   opts.iconSize              icon side (default 16)
+    --   opts.iconBorder(item)      -> { r, g, b } or nil: 1 px frame around it
+    --   opts.cells = { { title, width, text = fn(item), color = fn(item) or
+    --                  { r, g, b } }, ... }: value columns, right-aligned,
+    --                                 left to right after the secondary; the
+    --                                 titles go in the columns strip
+    --   opts.tag(item)             a third return true draws the tag filled
+    --                                 (a pill in its color, dark text)
+    --   opts.action = { text = fn(item) -> label or nil (no button),
+    --                   onClick(i, item), style = fn(item) -> "accent" or nil,
+    --                   enabled = fn(item), width (default 56) }
+    --                                 a button at the end of the row. Its
+    --                                 click is a real mouse click (allowed
+    --                                 for actions the game protects)
+    --   opts.faded(item)           -> true: the row's texts dim (done, gone)
+    --   opts.glow(item)            -> true: accent frame and a soft light
+    --                                 from the left (the best one)
+    --   opts.flash(item)           -> true: the row lights up once, the first
+    --                                 time the list shows that item
+    --   opts.tooltip(item, tip)    fills the tooltip (GameTooltip, owned and
+    --                                 shown for you) when hovering the row
     -- Groups: rows { header = true, label, count, closed, off } open and
     -- close with a chevron (opts.onToggle(item) changes `closed`); the
     -- items under an open header follow it in items(). Opening and closing
@@ -1928,6 +1963,16 @@ function lib:New(theme)
         local rowW = 200                  -- width the card gives the list
         local RIGHT0 = opts.onRemove and 25 or 6   -- space kept for the x
         local MIN_NAME = 80
+        local ICON = opts.iconSize or 16
+        local CELLS = opts.cells or {}
+        local ACT = opts.action
+        local ACT_W = ACT and (ACT.width or 56) or 0
+        local seen = setmetatable({}, { __mode = "k" })   -- items already flashed
+        local function CellColor(c, item)
+            local col = c.color
+            if type(col) == "function" then col = col(item) end
+            return col or T.text
+        end
         local HEADER_X, ITEM_X = 22, 32   -- grouped rows sit 10 px in from their header
 
         local function IsSelected(item, i)
@@ -1973,6 +2018,13 @@ function lib:New(theme)
             cols.sec:SetJustifyH("RIGHT")
             cols.tag = UI.Text(cols, opts.columns.tag or "", T.labelFont, grey)
             for _, fs in ipairs({ cols.name, cols.sec, cols.tag }) do fs:SetWordWrap(false) end
+            cols.cells = {}
+            for i, c in ipairs(CELLS) do
+                local fs = UI.Text(cols, c[1] or "", T.labelFont, grey)
+                fs:SetJustifyH("RIGHT")
+                fs:SetWordWrap(false)
+                cols.cells[i] = fs
+            end
         end
 
         local bar = UI.ScrollBar(r, function(v)
@@ -2142,6 +2194,55 @@ function lib:New(theme)
             line.sec:SetWordWrap(false)
             line.tag = UI.Text(line, "")
             line.tag:SetWordWrap(false)
+            line.tagBg = line:CreateTexture(nil, "ARTWORK", nil, -1)
+            line.tagBg:SetPoint("TOPLEFT", line.tag, "TOPLEFT", -4, 3)
+            line.tagBg:SetPoint("BOTTOMLEFT", line.tag, "BOTTOMLEFT", -4, -3)
+            line.tagBg:Hide()
+            if opts.sub then
+                line.sub = UI.Text(line, "", T.labelFont, T.muted)
+                line.sub:SetWordWrap(false)
+            end
+            if opts.iconBorder then
+                line.leadBorder = line:CreateTexture(nil, "BORDER")
+                line.leadBorder:SetPoint("TOPLEFT", line.lead, "TOPLEFT", -1, 1)
+                line.leadBorder:SetPoint("BOTTOMRIGHT", line.lead, "BOTTOMRIGHT", 1, -1)
+            end
+            line.cells = {}
+            for i in ipairs(CELLS) do
+                local fs = UI.Text(line, "")
+                fs:SetJustifyH("RIGHT")
+                fs:SetWordWrap(false)
+                line.cells[i] = fs
+            end
+            if opts.glow then
+                -- accent frame plus a light that fades out to the right
+                line.light = line:CreateTexture(nil, "BACKGROUND", nil, 1)
+                line.light:SetAllPoints()
+                line.light:SetColorTexture(1, 1, 1, 1)
+                if not (CreateColor and pcall(line.light.SetGradient, line.light, "HORIZONTAL",
+                    CreateColor(A[1], A[2], A[3], 0.25), CreateColor(A[1], A[2], A[3], 0))) then
+                    line.light:SetColorTexture(A[1], A[2], A[3], 0.1)
+                end
+                line.frame = CreateFrame("Frame", nil, line, "BackdropTemplate")
+                line.frame:SetAllPoints()
+                line.frame:SetBackdrop({ edgeFile = FLAT, edgeSize = 1 })
+                line.frame:SetBackdropBorderColor(A[1], A[2], A[3], 1)
+            end
+            if opts.flash then
+                line.flashTex = line:CreateTexture(nil, "BACKGROUND", nil, 2)
+                line.flashTex:SetAllPoints()
+                line.flashTex:SetColorTexture(A[1], A[2], A[3], 1)
+                line.flashTex:SetAlpha(0)
+            end
+            if ACT then
+                line.act = UI.Button(line, "", ACT_W, math.min(22, h - 4), function(self)
+                    local l = self:GetParent()
+                    if not l.item or (ACT.enabled and not ACT.enabled(l.item)) then return end
+                    ACT.onClick(l.index, l.item)
+                    Changed()
+                end)
+                line.act:SetPoint("RIGHT", -RIGHT0, 0)
+            end
 
             if opts.onRemove then
                 line.remove = UI.Button(line, "x", 16, 16, function(self)
@@ -2193,6 +2294,12 @@ function lib:New(theme)
             -- tooltip: the spell, and the full texts when they were cut
             line:SetScript("OnEnter", function(self)
                 if not self.item then return end
+                if opts.tooltip and not (type(self.item) == "table" and self.item.header and not opts.richHeaders) then
+                    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                    opts.tooltip(self.item, GameTooltip)
+                    GameTooltip:Show()
+                    return
+                end
                 local id = (not (type(self.item) == "table" and self.item.header) or opts.richHeaders) and opts.spell and opts.spell(self.item)
                 if not id and not self.cut then return end
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
@@ -2240,14 +2347,24 @@ function lib:New(theme)
         -- 40%, never leaving the name under MIN_NAME), then the name.
         -- doomed (waiting for the second click on x): the message wins, the
         -- tag hides and the name gives up the space the message needs.
-        local function Fit(line, nameX, secText, tagText, doomed)
+        local function Fit(line, nameX, secText, tagText, doomed, cellsOn)
             local W = rowW - 1 - inset
             local right = RIGHT0
+            if ACT then right = right + ACT_W + 8 end
             line.tag:ClearAllPoints()
             line.tag:SetPoint("RIGHT", -right, 0)
             line.tag:SetWidth(math.max(1, tagW))
             line.tag:SetText(doomed and "" or (tagText or ""))
+            if line.tagBg:IsShown() then line.tagBg:SetWidth(Measure(tagText) + 8) end
             if tagW > 0 and not doomed then right = right + tagW + 8 end
+            for i = #CELLS, 1, -1 do
+                local fs, c = line.cells[i], CELLS[i]
+                fs:ClearAllPoints()
+                fs:SetPoint("RIGHT", -right, 0)
+                fs:SetWidth(c[2] or 50)
+                fs:SetShown(cellsOn and not doomed)
+                if cellsOn and not doomed then right = right + (c[2] or 50) + 8 end
+            end
 
             local sw = Measure(secText)
             local avail = W - right - nameX - 8
@@ -2265,10 +2382,17 @@ function lib:New(theme)
             if secW > 0 then right = right + secW + 8 end
 
             local nw = W - right - nameX
+            local subOn = line.sub and line.sub:GetText() ~= nil and line.sub:GetText() ~= ""
             line.name:ClearAllPoints()
-            line.name:SetPoint("LEFT", nameX, 0)
+            line.name:SetPoint("LEFT", nameX, subOn and 6 or 0)
             line.name:SetWidth(math.max(1, nw))
             line.name:SetShown(nw >= 12)
+            if line.sub then
+                line.sub:ClearAllPoints()
+                line.sub:SetPoint("LEFT", nameX, -7)
+                line.sub:SetWidth(math.max(1, nw))
+                line.sub:SetShown(subOn and nw >= 12)
+            end
             line.fullName, line.fullSec = line.name:GetText(), secText
             line.cut = Measure(line.fullName) > nw or sw > secW
         end
@@ -2276,7 +2400,20 @@ function lib:New(theme)
         -- Group headers are structure, not state: same small font as the
         -- rows and neutral colors (the accent is for selection and checks);
         -- the chevron, the separator and the indent carry the hierarchy.
+        -- faded rows: every text and the icon dim (the action stays readable)
+        local function SetDim(line, a)
+            line.name:SetAlpha(a)
+            line.sec:SetAlpha(a)
+            line.tag:SetAlpha(a)
+            line.tagBg:SetAlpha(a)
+            line.lead:SetAlpha(a)
+            if line.sub then line.sub:SetAlpha(a) end
+            if line.leadBorder then line.leadBorder:SetAlpha(a) end
+            for _, fs in ipairs(line.cells) do fs:SetAlpha(a) end
+        end
+
         local function PaintHeader(line, item)
+            SetDim(line, 1)
             line.bg:SetColorTexture(1, 1, 1, 0)
             line.sep:SetShown(line.index > 1)
             line.bar:Hide()
@@ -2291,8 +2428,26 @@ function lib:New(theme)
             if item.off then line.name:SetTextColor(0.45, 0.45, 0.45)
             else line.name:SetTextColor(0.85, 0.85, 0.88) end
             line.sec:SetTextColor(0.5, 0.5, 0.55)
+            line.tagBg:Hide()
+            if line.sub then line.sub:SetText("") end
+            if line.leadBorder then line.leadBorder:Hide() end
+            if line.act then line.act:Hide() end
+            if line.light then line.light:Hide() line.frame:Hide() end
+            if line.flashTex then line.flashTex:SetAlpha(0) line:SetScript("OnUpdate", nil) end
             Fit(line, PaintCheck(line, item, HEADER_X), item.count, nil, false)
             if line.remove then line.remove:Hide() end
+        end
+
+        -- the row lights up and fades out once
+        local FLASH_TIME = 1.5
+        local function FlashStep(line, elapsed)
+            line.flashLeft = line.flashLeft - elapsed
+            if line.flashLeft <= 0 then
+                line.flashTex:SetAlpha(0)
+                line:SetScript("OnUpdate", nil)
+            else
+                line.flashTex:SetAlpha(0.35 * line.flashLeft / FLASH_TIME)
+            end
         end
 
         -- a row; with opts.richHeaders also a group header (chevron in front)
@@ -2320,13 +2475,19 @@ function lib:New(theme)
             local lead = line.lead
             lead:ClearAllPoints()
             lead:SetTexCoord(0, 1, 0, 1)
+            if line.leadBorder then line.leadBorder:Hide() end
             if opts.lead == "icon" then
-                lead:SetSize(16, 16)
+                lead:SetSize(ICON, ICON)
                 lead:SetTexCoord(0.08, 0.92, 0.08, 0.92)
                 lead:SetTexture(opts.icon(item) or 134400)
                 lead:SetPoint("LEFT", x, 0)
                 lead:Show()
-                x = x + 16 + 6
+                local edge = line.leadBorder and opts.iconBorder(item)
+                if edge then
+                    line.leadBorder:SetColorTexture(edge[1], edge[2], edge[3], 1)
+                    line.leadBorder:Show()
+                end
+                x = x + ICON + 6
             elseif opts.lead == "swatch" or opts.lead == "dot" then
                 local s = opts.lead == "swatch" and 8 or 6
                 local c = opts.color(item)
@@ -2340,7 +2501,13 @@ function lib:New(theme)
             end
             line.name:SetText(opts.label(item, i) or "")
             if opts.off and opts.off(item) then line.name:SetTextColor(0.45, 0.45, 0.45)
-            else line.name:SetTextColor(unpack(T.text)) end
+            else line.name:SetTextColor(unpack(opts.nameColor and opts.nameColor(item) or T.text, 1, 3)) end
+            if line.sub then line.sub:SetText(opts.sub(item) or "") end
+            for k, c in ipairs(CELLS) do
+                local fs = line.cells[k]
+                fs:SetText(c.text and c.text(item) or "")
+                fs:SetTextColor(unpack(CellColor(c, item), 1, 3))
+            end
             local secText
             if doomed then
                 secText = UI.strings.confirm
@@ -2349,15 +2516,56 @@ function lib:New(theme)
                 secText = opts.secondary and opts.secondary(item) or ""
                 line.sec:SetTextColor(unpack(T.muted))
             end
-            local tagText, tagColor
-            if opts.tag then tagText, tagColor = opts.tag(item) end
-            line.tag:SetTextColor(unpack(tagColor or T.muted))
-            Fit(line, x, secText, tagText, doomed)
+            local tagText, tagColor, filled
+            if opts.tag then tagText, tagColor, filled = opts.tag(item) end
+            filled = filled and tagText and tagText ~= "" and not doomed
+            if filled then
+                local c = tagColor or A
+                line.tagBg:SetColorTexture(c[1], c[2], c[3], 1)
+                line.tag:SetTextColor(0.05, 0.05, 0.06)
+            else
+                line.tag:SetTextColor(unpack(tagColor or T.muted))
+            end
+            line.tagBg:SetShown(filled and true or false)
+            Fit(line, x, secText, tagText, doomed, true)
             if line.remove then
                 local b = line.remove
                 b.borderColor = doomed and { T.danger[1], T.danger[2], T.danger[3], 1 } or T.border
                 b:SetBackdropBorderColor(unpack(b.borderColor))
                 b:SetShown(not opts.canRemove or opts.canRemove(item) and true or false)
+            end
+            if line.act then
+                local b = line.act
+                local text = not doomed and ACT.text(item)
+                if text then
+                    b.text:SetText(text)
+                    local style = ACT.style and ACT.style(item) or "plain"
+                    if b.style ~= style then
+                        b.style = style
+                        StyleButton(b, style)
+                    end
+                    UI.SetEnabled(b, not ACT.enabled or ACT.enabled(item) and true or false)
+                end
+                b:SetShown(text and true or false)
+            end
+            -- faded: every text and the icon dim; the action stays readable
+            SetDim(line, opts.faded and opts.faded(item) and 0.45 or 1)
+            if line.light then
+                local hot = opts.glow(item) and not doomed
+                line.light:SetShown(hot)
+                line.frame:SetShown(hot)
+            end
+            if line.flashTex then
+                if line.flashItem ~= item then
+                    line.flashItem = item
+                    line.flashTex:SetAlpha(0)
+                    line:SetScript("OnUpdate", nil)
+                end
+                if not seen[item] and opts.flash(item) then
+                    seen[item] = true
+                    line.flashLeft = FLASH_TIME
+                    line:SetScript("OnUpdate", FlashStep)
+                end
             end
             if opts.decorate then opts.decorate(line, item, i) end
         end
@@ -2394,13 +2602,21 @@ function lib:New(theme)
                 -- titles over their columns (the rows narrow with the scroll bar)
                 local nameX = grouped and ITEM_X or 8
                 if opts.checked then nameX = nameX + 20 end
-                if opts.lead == "icon" then nameX = nameX + 22
+                if opts.lead == "icon" then nameX = nameX + ICON + 6
                 elseif opts.lead then nameX = nameX + 14 end
                 local right = RIGHT0 + inset - 1
+                if ACT then right = right + ACT_W + 8 end
                 cols.tag:ClearAllPoints()
                 cols.tag:SetPoint("RIGHT", -right, 0)
                 cols.tag:SetWidth(math.max(1, tagW))
                 if tagW > 0 then right = right + tagW + 8 end
+                for i = #CELLS, 1, -1 do
+                    local fs, cw = cols.cells[i], CELLS[i][2] or 50
+                    fs:ClearAllPoints()
+                    fs:SetPoint("RIGHT", -right, 0)
+                    fs:SetWidth(cw)
+                    right = right + cw + 8
+                end
                 local secW = math.min(Measure(cols.sec:GetText()), math.floor((rowW - 2) * 0.4))
                 cols.sec:ClearAllPoints()
                 cols.sec:SetPoint("RIGHT", -right, 0)
@@ -2956,6 +3172,136 @@ function lib:New(theme)
     end
 
     ---------------------------------------------------------------------------
+    -- Progress: a label, a text on the right and a bar under them that eases
+    -- to its value. get() -> value (0 to 1), text (optional, on the right).
+    --   opts.color   bar color { r, g, b } (default the accent)
+    -- The bar slides forward; going back (a new run) it jumps. For a value
+    -- that changes often call row.Refresh() alone, not UI.RefreshAll().
+    ---------------------------------------------------------------------------
+    function UI.Progress(parent, label, get, opts)
+        opts = opts or {}
+        opts.label = label
+        local r = Row(parent, T.rowHeight + 12, opts)
+        r.value = UI.Text(r, "", T.labelFont, T.muted)
+        r.value:SetPoint("TOPRIGHT", 0, -2)
+        r.value:SetJustifyH("RIGHT")
+        r.value:SetWordWrap(false)
+        r.label = UI.Text(r, label)
+        r.label:SetPoint("TOPLEFT", 0, -2)
+        r.label:SetPoint("RIGHT", r.value, "LEFT", -8, 0)
+        r.label:SetWordWrap(false)
+        local track = CreateFrame("Frame", nil, r, "BackdropTemplate")
+        track:SetPoint("BOTTOMLEFT")
+        track:SetPoint("BOTTOMRIGHT")
+        track:SetHeight(8)
+        UI.Backdrop(track, T.fieldDark, T.border)
+        local fill = track:CreateTexture(nil, "ARTWORK")
+        fill:SetPoint("TOPLEFT", 1, -1)
+        fill:SetPoint("BOTTOMLEFT", 1, 1)
+        local c = opts.color or A
+        fill:SetColorTexture(c[1], c[2], c[3], 1)
+        local shown, goal = 0, 0
+        local function Paint()
+            local w = (track:GetWidth() - 2) * shown
+            fill:SetWidth(math.max(1, w))
+            fill:SetShown(w >= 1)
+        end
+        local function Ease(_, elapsed)
+            shown = shown + (goal - shown) * math.min(1, elapsed * 8)
+            if math.abs(goal - shown) < 0.002 then
+                shown = goal
+                track:SetScript("OnUpdate", nil)
+            end
+            Paint()
+        end
+        track:SetScript("OnSizeChanged", Paint)
+        r.Refresh = function()
+            local v, text = get()
+            goal = math.max(0, math.min(1, v or 0))
+            r.value:SetText(text or "")
+            if goal < shown or not r:IsVisible() then
+                shown = goal
+                track:SetScript("OnUpdate", nil)
+                Paint()
+            else
+                track:SetScript("OnUpdate", Ease)
+            end
+        end
+        return Register(r)
+    end
+
+    ---------------------------------------------------------------------------
+    -- Stats: big numbers side by side, sharing the row width, each with a
+    -- small label over it (totals of a session: gold, kills, deals).
+    -- list = { { label, get, color }, ... }: get() -> the shown text;
+    -- color = { r, g, b } or a function returning it (default white).
+    -- A value that changes lights up in the accent and fades back. For values
+    -- that change often call row.Refresh() alone, not UI.RefreshAll().
+    ---------------------------------------------------------------------------
+    local STAT_FLASH = 0.8
+    local function StatStep(t, elapsed)
+        t.flash = t.flash - elapsed / STAT_FLASH
+        local b = t.base
+        if t.flash <= 0 then
+            t.flash = nil
+            t.value:SetTextColor(b[1], b[2], b[3])
+            t:SetScript("OnUpdate", nil)
+            return
+        end
+        local k = t.flash
+        t.value:SetTextColor(b[1] + (A[1] - b[1]) * k, b[2] + (A[2] - b[2]) * k, b[3] + (A[3] - b[3]) * k)
+    end
+
+    function UI.Stats(parent, list, opts)
+        local r = Row(parent, 44, opts)
+        local font = _G[T.labelFont] or GameFontHighlightSmall
+        local file = font:GetFont() or STANDARD_TEXT_FONT
+        r.tiles = {}
+        for i, def in ipairs(list) do
+            local t = CreateFrame("Frame", nil, r, "BackdropTemplate")
+            t:SetHeight(44)
+            UI.Backdrop(t, T.fieldDark, T.cardBorder)
+            t.label = UI.Text(t, def[1], T.labelFont, T.muted)
+            t.label:SetPoint("TOPLEFT", 8, -6)
+            t.label:SetPoint("TOPRIGHT", -8, -6)
+            t.label:SetWordWrap(false)
+            t.value = t:CreateFontString(nil, "OVERLAY")
+            t.value:SetFont(file, 17, "")
+            t.value:SetPoint("BOTTOMLEFT", 8, 6)
+            t.value:SetPoint("BOTTOMRIGHT", -8, 6)
+            t.value:SetJustifyH("LEFT")
+            t.value:SetWordWrap(false)
+            t.def = def
+            r.tiles[i] = t
+        end
+        r.OnWidth = function(w)
+            local n = #r.tiles
+            local tw = (w - (n - 1) * 6) / n
+            for i, t in ipairs(r.tiles) do
+                t:ClearAllPoints()
+                t:SetPoint("LEFT", (i - 1) * (tw + 6), 0)
+                t:SetWidth(tw)
+            end
+        end
+        r.Refresh = function()
+            for _, t in ipairs(r.tiles) do
+                local text = t.def[2]() or ""
+                local c = t.def[3]
+                if type(c) == "function" then c = c() end
+                t.base = c or T.text
+                if t.text ~= nil and text ~= t.text and t:IsVisible() then
+                    t.flash = 1
+                    t:SetScript("OnUpdate", StatStep)
+                end
+                t.text = text
+                t.value:SetText(text)
+                if not t.flash then t.value:SetTextColor(t.base[1], t.base[2], t.base[3]) end
+            end
+        end
+        return Register(r)
+    end
+
+    ---------------------------------------------------------------------------
     -- Stage: a dark box that shows a live sample (a tooltip, a frame), with
     -- optional tabs above it to switch samples. It is a row, so it fits in a
     -- card; or place it yourself (for example in win:AddSide).
@@ -3154,6 +3500,10 @@ function lib:New(theme)
     --       hides it and gives its room back to the pages (checked on every
     --       page change and refresh)
     --   win:Select(key), win:SetSubtitle(text), win:SetStatus(text)
+    --   win:Dock(frame, side, gap)          sits against another frame (a
+    --       panel beside a game window), as tall as it, not draggable
+    --   win:SetIndicator(text, color, pulse) live state dot + text in the
+    --       header ("Scanning"); pulse: the dot breathes; nil text hides it
     ---------------------------------------------------------------------------
     function UI.Window(opts)
         local W, H = opts.width or 760, opts.height or 606
@@ -3328,6 +3678,54 @@ function lib:New(theme)
             function win:SetStatus() end
         end
 
+        -- Dock: the window sits against another frame, as tall as it, and
+        -- can no longer be dragged. side: "RIGHT" (default) or "LEFT"; gap
+        -- in px (default 2). Showing and hiding it stays with the addon.
+        function win:Dock(frame, side, gap)
+            gap = gap or 2
+            self:ClearAllPoints()
+            if side == "LEFT" then
+                self:SetPoint("TOPRIGHT", frame, "TOPLEFT", -gap, 0)
+                self:SetPoint("BOTTOMRIGHT", frame, "BOTTOMLEFT", -gap, 0)
+            else
+                self:SetPoint("TOPLEFT", frame, "TOPRIGHT", gap, 0)
+                self:SetPoint("BOTTOMLEFT", frame, "BOTTOMRIGHT", gap, 0)
+            end
+            self:SetMovable(false)
+            self:RegisterForDrag()
+            self.dockedTo = frame
+        end
+
+        -- Indicator: a dot and a short text in the header, left of its
+        -- buttons, for a live state ("Scanning"). color { r, g, b } (default
+        -- the accent); pulse = true makes the dot breathe. No text hides it.
+        local ind
+        local function Breathe(self, elapsed)
+            self.t = self.t + elapsed
+            self.dot:SetAlpha(0.6 + 0.4 * math.cos(self.t * 4))
+        end
+        function win:SetIndicator(text, color, pulse)
+            if not ind then
+                ind = CreateFrame("Frame", nil, header)
+                ind:SetSize(1, 20)
+                ind.text = UI.Text(ind, "", T.labelFont, T.muted)
+                ind.text:SetPoint("RIGHT")
+                ind.text:SetWordWrap(false)
+                ind.dot = ind:CreateTexture(nil, "OVERLAY")
+                ind.dot:SetSize(6, 6)
+                ind.dot:SetPoint("RIGHT", ind.text, "LEFT", -6, 0)
+                ind.t = 0
+            end
+            ind:ClearAllPoints()
+            ind:SetPoint("RIGHT", lastButton, "LEFT", -12, 0)
+            local c = color or A
+            ind.text:SetText(text or "")
+            ind.dot:SetColorTexture(c[1], c[2], c[3], 1)
+            ind.dot:SetAlpha(1)
+            ind:SetScript("OnUpdate", pulse and Breathe or nil)
+            ind:SetShown(text ~= nil and text ~= "")
+        end
+
         function win:Toggle()
             self:SetShown(not self:IsShown())
             if self:IsShown() then UI.RefreshAll() end
@@ -3336,7 +3734,9 @@ function lib:New(theme)
         win.header = header
         win.area = area
         win.PaintNav = PaintNav
-        UI.window = win
+        UI.window = UI.window or win   -- the first one (older addons read it)
+        UI.windows = UI.windows or {}
+        table.insert(UI.windows, win)
         return win
     end
 
@@ -3350,7 +3750,7 @@ function lib:New(theme)
         for _, p in ipairs(UI.pages) do
             if p:IsVisible() then p:Layout() end
         end
-        if UI.window and UI.window.PaintNav then UI.window.PaintNav() end
+        for _, w in ipairs(UI.windows or {}) do w.PaintNav() end
         if UI.OnRefresh then UI.OnRefresh() end
     end
 

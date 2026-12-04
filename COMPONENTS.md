@@ -70,6 +70,9 @@ win:Select("general")
 | An action with a few variants (add from a template) | a button that opens `Menu` | a `Dropdown` plus an Add button |
 | Undoing one value back to its default | `default` on the control (`Swatch`) | a Reset button per card |
 | A collection the user picks from, orders, checks or removes | `List` | many `Check` rows |
+| A live feed of found things with an action per row (auctions, loot) | `List` with `action`, `cells`, `flash`, `glow` | your own rows of buttons |
+| How far a long task is (a scan, an import) | `Progress` | a `Note` with a percent |
+| Session totals at a glance (gold, kills, deals) | `Stats` | `Note` rows with numbers |
 | Explaining something the label can't say | `Note` (or `tip` on the row) | a note that repeats the label |
 | Grouping related options | `Card` | |
 | Splitting one card into named groups | `Heading` | a second card with 1 row |
@@ -81,6 +84,8 @@ win:Select("general")
 | A few views inside one card or page | `Tabs` | separate nav pages for tiny views |
 | A question before something irreversible | `Dialog` | `confirm = true` alone, when the loss is big |
 | Top-level areas of the settings | `win:AddNav` (+ `win:AddSection` for groups) | `Tabs` |
+| A panel beside a game window (the auction house, a trade window) | `Window` with `navWidth = 0` and `win:Dock` | anchoring it by hand |
+| A live state of the addon (scanning, paused) | `win:SetIndicator` | a status line message |
 
 ## Design rules
 
@@ -291,10 +296,55 @@ shows `opts.rows` rows (default 8) and scrolls when longer.
 | `onToggle(item)` | opens and closes group headers |
 | `richHeaders = true` | headers are full rows (lead, secondary, select) |
 
+**Live lists** (a feed of found things, with an action per row):
+
+```
+[icon] Name ......... secondary  cell  cell  TAG  [Action]
+       sub line
+```
+
+| Option | Meaning |
+|---|---|
+| `nameColor(item)` | `{r,g,b}`: name color (item quality) |
+| `sub(item)` | grey second line under the name; give the list `rowHeight` 30+ |
+| `iconSize`, `iconBorder(item)` | icon side (16); `{r,g,b}` 1 px frame around it |
+| `cells` | `{ { title, width, text = fn(item), color = fn or {r,g,b} }, ... }`: right-aligned value columns; titles go in the `columns` strip |
+| `tag(item)` | a third return `true` draws the tag filled (a pill) |
+| `action` | `{ text = fn(item), onClick(i, item), style = fn(item), enabled = fn(item), width }`: a button at the end of the row; `text` nil: no button. Its click is a real mouse click, so it may run actions the game protects (buying) |
+| `faded(item)` | the row's texts dim (done, gone) |
+| `glow(item)` | accent frame and a soft light from the left (the best row) |
+| `flash(item)` | lights up once, the first time the list shows the item |
+| `tooltip(item, tip)` | fills `GameTooltip` (owned and shown for you) on hover |
+
 Groups: put `{ header = true, label, count, closed, off }` rows in `items()`,
 followed by their items when open. `leaf = true` on a rich header has nothing
 to open. The list does not change your data: `onRemove` and `onReorder` must
 do it, and keep your selection right.
+
+### Live values
+
+**`UI.Progress(parent, label, get, opts)`** (row): label, a text on the right
+and a bar under them. `get()` returns the value (0 to 1) and the text. The
+bar slides forward and jumps back (a new run). `opts.color` overrides the
+accent.
+
+**`UI.Stats(parent, list, opts)`** (row): big numbers side by side, each with
+a small label. `list = { { label, get, color }, ... }`, `get()` returns the
+text, `color` is `{r,g,b}` or a function. A value that changes lights up in
+the accent and fades back.
+
+Both change often: call `row.Refresh()` on each change, not `UI.RefreshAll()`.
+
+```lua
+card:Add(UI.Stats(card, {
+    { "Profit", function() return Gold(db.profit) end, { 0.42, 0.84, 0.42 } },
+    { "Deals", function() return tostring(db.deals) end },
+}))
+local scan = UI.Progress(card, "Full scan", function()
+    return done / total, ("%d%%"):format(done / total * 100)
+end)
+card:Add(scan)
+```
 
 ### Containers
 
@@ -360,6 +410,12 @@ navWidth, logo, status = false }`. With `name`, Escape closes it.
   setup.
 - `win:Select(key)`, `win:Toggle()`, `win:SetSubtitle(text)`,
   `win:SetStatus(text)`.
+- `win:Dock(frame, side, gap)`: the window sits against another frame
+  (`"RIGHT"` by default, 2 px gap), as tall as it, and can't be dragged.
+  Showing and hiding it is up to the addon (the frame's events).
+- `win:SetIndicator(text, color, pulse)`: a dot and a short text in the
+  header, left of its buttons. `pulse = true`: the dot breathes. No text
+  hides it.
 
 **`UI.Mover(opts)`**: a box on the screen that the user drags to place
 something, such as a fixed anchor. It shows its label and the offset.
