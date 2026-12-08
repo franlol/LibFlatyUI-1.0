@@ -37,7 +37,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 23
+local MAJOR, MINOR = "LibFlatyUI-1.0", 24
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -1898,6 +1898,10 @@ function lib:New(theme)
     --                                 items, children of a group...)
     --   opts.confirmRemove = false x removes at once
     --   opts.onReorder(from, to)   rows can be dragged; the others slide
+    --   opts.indent(item)          -> levels (0 or nil: none): the row sits
+    --                                 14 px in per level, with a thin elbow
+    --                                 joining it to the row above (a part
+    --                                 of the row above, like joined lines)
     --   opts.spell(item)           -> spell ID: spell tooltip on hover
     --   opts.empty                 text shown when there are no rows (or a
     --                                 function that returns it)
@@ -1974,6 +1978,8 @@ function lib:New(theme)
             return col or T.text
         end
         local HEADER_X, ITEM_X = 22, 32   -- grouped rows sit 10 px in from their header
+        local INDENT = 14                 -- one level of opts.indent
+        local rowsNow = {}                -- the rows of the last refresh
 
         local function IsSelected(item, i)
             if not opts.selected then return false end
@@ -2471,7 +2477,41 @@ function lib:New(theme)
                 line.exp:Hide()
                 line.sep:Hide()
             end
-            local x = PaintCheck(line, item, head and HEADER_X or (grouped and ITEM_X or 8))
+            local x = head and HEADER_X or (grouped and ITEM_X or 8)
+            -- indent: the row moves in, a thin elbow joins it to the row
+            -- above; it goes on down when the next row is indented too
+            local level = not head and opts.indent and opts.indent(item) or 0
+            if level > 0 then
+                if not line.elbowV then
+                    line.elbowV = line:CreateTexture(nil, "ARTWORK")
+                    line.elbowH = line:CreateTexture(nil, "ARTWORK")
+                    line.elbowV:SetWidth(1)
+                    line.elbowH:SetHeight(1)
+                end
+                local ex = x + (level - 1) * INDENT + 7   -- under the box of the row above
+                local v, hz = line.elbowV, line.elbowH
+                v:SetColorTexture(T.muted[1], T.muted[2], T.muted[3], 0.5)
+                hz:SetColorTexture(T.muted[1], T.muted[2], T.muted[3], 0.5)
+                local nextItem = rowsNow[i + 1]
+                local goesOn = nextItem and not (type(nextItem) == "table" and nextItem.header)
+                    and (opts.indent(nextItem) or 0) >= level
+                v:ClearAllPoints()
+                v:SetPoint("TOPLEFT", ex, 0)
+                if goesOn then
+                    v:SetPoint("BOTTOMLEFT", ex, 0)
+                else
+                    v:SetPoint("BOTTOMLEFT", line, "LEFT", ex, 0)
+                end
+                hz:ClearAllPoints()
+                hz:SetPoint("LEFT", ex, 0)
+                hz:SetWidth(INDENT - 9)
+                x = x + level * INDENT
+            end
+            if line.elbowV then
+                line.elbowV:SetShown(level > 0)
+                line.elbowH:SetShown(level > 0)
+            end
+            x = PaintCheck(line, item, x)
             local lead = line.lead
             lead:ClearAllPoints()
             lead:SetTexCoord(0, 1, 0, 1)
@@ -2581,6 +2621,7 @@ function lib:New(theme)
         r.Refresh = function()
             if r.dragging then return end
             local list = opts.items() or {}
+            rowsNow = list
             local n = #list
             local maxOff = math.max(0, n - shown)
             offset = math.max(0, math.min(offset, maxOff))

@@ -291,6 +291,7 @@ shows `opts.rows` rows (default 8) and scrolls when longer.
 | `checked(item)` + `onCheck(item, v)` | check box per row; `"partial"` on a group header |
 | `onRemove(i, item)` | red x, two clicks; `canRemove(item)` limits it |
 | `onReorder(from, to)` | drag rows to reorder |
+| `indent(item)` | levels: the row sits 14 px in per level, with a thin elbow to the row above (parts of it, like joined lines) |
 | `spell(item)` | spell ID: spell tooltip on hover |
 | `empty` | text when there are no rows |
 | `onToggle(item)` | opens and closes group headers |
