@@ -291,7 +291,7 @@ shows `opts.rows` rows (default 8) and scrolls when longer.
 | `checked(item)` + `onCheck(item, v)` | check box per row; `"partial"` on a group header |
 | `onRemove(i, item)` | red x, two clicks; `canRemove(item)` limits it |
 | `onReorder(from, to)` | drag rows to reorder |
-| `onDropOn(from, to)` + `canDropOn(item, target)` | with `onReorder`: a row dropped over the middle of another lands on it (the target lights up while hovered); near the edges it goes between rows |
+| `onDropOn(from, to)` + `canDropOn(item, target)` | with `onReorder`: rows can also be dropped on a row. While dragging, the other rows stay still; the middle half of a row lights it up (drop on it), its top or bottom quarter shows an accent line at the gap (move there) |
 | `indent(item)` | levels: the row sits 14 px in per level, with a thin elbow to the row above (parts of it, like joined lines) |
 | `spell(item)` | spell ID: spell tooltip on hover |
 | `empty` | text when there are no rows |

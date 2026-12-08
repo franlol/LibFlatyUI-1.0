@@ -37,7 +37,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 25
+local MAJOR, MINOR = "LibFlatyUI-1.0", 26
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -1898,10 +1898,12 @@ function lib:New(theme)
     --                                 items, children of a group...)
     --   opts.confirmRemove = false x removes at once
     --   opts.onReorder(from, to)   rows can be dragged; the others slide
-    --   opts.onDropOn(from, to)    with onReorder: a row dropped over the
-    --                                 middle of another row lands on it
-    --                                 (the target lights up in the accent
-    --                                 while hovered) instead of between rows
+    --   opts.onDropOn(from, to)    with onReorder: rows can also be dropped
+    --                                 on a row. While dragging, the other
+    --                                 rows stay still: over the middle half
+    --                                 of a row it lights up (drop on it);
+    --                                 over its top or bottom quarter an
+    --                                 accent line marks the gap (move there)
     --   opts.canDropOn(item, target) -> false: that row is not a target
     --   opts.indent(item)          -> levels (0 or nil: none): the row sits
     --                                 14 px in per level, with a thin elbow
@@ -2095,34 +2097,55 @@ function lib:New(theme)
         -- Drag to reorder. The mouse is followed by hand from the press until
         -- the button is released (OnDragStart/Stop start late, so the row
         -- jumped, and a missed stop left it stuck).
+        -- Plain lists: the other rows slide to show where the row will land.
+        -- Lists with opts.onDropOn: the other rows stay still so each one can
+        -- be reached. Over the middle half of a row, that row lights up (drop
+        -- on it); over its top or bottom quarter, an accent line shows the gap
+        -- the row will land in.
         local dragFrom, dragLine, grab, press
         local function CursorY()
             local _, cy = GetCursorPosition()
             return cy / r:GetEffectiveScale()
         end
+        -- the dragged row's top, in pixels below the first visible row; with
+        -- onDropOn it may go half a row past both ends (to reach the gaps
+        -- before the first row and after the last)
         local function DragTop()
             local n = math.min(shown, #opts.items() - offset)
+            local slack = opts.onDropOn and h / 2 or 0
             local y = (r:GetTop() - 1 - hh) - CursorY() - grab
-            return math.max(0, math.min((n - 1) * h, y))
+            return math.max(-slack, math.min((n - 1) * h + slack, y))
         end
         local function DropIndex()
             local i = math.floor((DragTop() + h / 2) / h) + 1 + offset
             return math.max(1, math.min(#opts.items(), i))
         end
-        -- drop on a row (opts.onDropOn): the dragged row's middle over the
-        -- middle half of another row; nil: between rows (reorder)
-        local function DropOn()
-            if not opts.onDropOn then return end
+        -- where the dragged row lands: on (a row index to drop on) or to (the
+        -- index it takes when moved), and gap (the entry it lands before)
+        local function Target()
+            if not opts.onDropOn then return nil, DropIndex() end
+            local list = opts.items()
+            local n = #list
             local rel = (DragTop() + h / 2) / h
             local slot = math.floor(rel)
             local frac = rel - slot
-            if frac < 0.25 or frac > 0.75 then return end
             local idx = slot + 1 + offset
-            local list = opts.items()
-            local item, target = list[dragFrom], list[idx]
-            if idx == dragFrom or not target or (type(target) == "table" and target.header) then return end
-            if opts.canDropOn and not opts.canDropOn(item, target) then return end
-            return idx
+            local gap
+            if idx < 1 + offset then
+                gap = 1 + offset           -- above the first visible row
+            elseif idx > n then
+                gap = n + 1                -- below the last row
+            else
+                local target = list[idx]
+                if frac >= 0.25 and frac <= 0.75 and idx ~= dragFrom
+                    and not (type(target) == "table" and target.header)
+                    and (not opts.canDropOn or opts.canDropOn(list[dragFrom], target)) then
+                    return idx
+                end
+                gap = frac < 0.5 and idx or idx + 1
+            end
+            local to = gap > dragFrom and gap - 1 or gap
+            return nil, math.max(1, math.min(n, to)), gap
         end
         local function DropMark(line, on)
             if on and not line.dropMark then
@@ -2132,15 +2155,40 @@ function lib:New(theme)
             end
             if line.dropMark then line.dropMark:SetShown(on) end
         end
+        local gapMark
+        local function GapMark(gap)
+            if gap and not gapMark then
+                gapMark = r:CreateTexture(nil, "OVERLAY")
+                gapMark:SetHeight(2)
+                gapMark:SetColorTexture(A[1], A[2], A[3], 1)
+            end
+            if not gapMark then return end
+            gapMark:SetShown(gap ~= nil)
+            if gap then
+                local y = -1 - hh - (gap - 1 - offset) * h + 1
+                gapMark:ClearAllPoints()
+                gapMark:SetPoint("TOPLEFT", 6, y)
+                gapMark:SetPoint("TOPRIGHT", -inset - 6, y)
+            end
+        end
         local function DragUpdate(elapsed)
             PlaceLine(dragLine, 1, DragTop())
-            local on = DropOn()
-            local to = on and dragFrom or DropIndex()
+            local on, to, gap = Target()
+            if opts.onDropOn then
+                GapMark(not on and to ~= dragFrom and gap or nil)
+                for i, line in ipairs(lines) do
+                    if line ~= dragLine and line:IsShown() then
+                        DropMark(line, i + offset == on)
+                        line.shift = 0
+                        PlaceLine(line, i)
+                    end
+                end
+                return
+            end
             local k = math.min(1, elapsed * 14)
             for i, line in ipairs(lines) do
                 if line ~= dragLine and line:IsShown() then
                     local idx = i + offset
-                    DropMark(line, idx == on)
                     local target = 0
                     if dragFrom < to and idx > dragFrom and idx <= to then target = -h
                     elseif dragFrom > to and idx >= to and idx < dragFrom then target = h end
@@ -2161,7 +2209,8 @@ function lib:New(theme)
             r:SetScript("OnUpdate", nil)
             press = nil
             if not r.dragging then return end
-            local on, to, from, line = DropOn(), DropIndex(), dragFrom, dragLine
+            local on, to = Target()
+            local from, line = dragFrom, dragLine
             dragFrom, dragLine, r.dragging = nil, nil, nil
             line:SetFrameLevel(box:GetFrameLevel() + 2)
             line.justDropped = true   -- the click that follows the release is ignored
@@ -2169,6 +2218,7 @@ function lib:New(theme)
                 l.shift = 0
                 DropMark(l, false)
             end
+            GapMark(nil)
             if on then
                 opts.onDropOn(from, on)
             elseif to ~= from then
