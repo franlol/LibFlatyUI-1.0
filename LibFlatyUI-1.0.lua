@@ -33,11 +33,12 @@
 --     sub        -> a sub-option: sits close under the row before it
 --   get/set pairs read and write the value the control shows. After a user
 --   change the instance calls UI.OnChange(), if defined (usually to call
---   UI.RefreshAll()).
+--   UI.RefreshAll()). A control reads its getters only while shown: when it
+--   shows, and on UI.RefreshAll(). Getters of a hidden card never run.
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 26
+local MAJOR, MINOR = "LibFlatyUI-1.0", 27
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -604,8 +605,14 @@ function lib:New(theme)
     T.navSelected = T.navSelected or { A[1] * 0.3, A[2] * 0.3, A[3] * 0.3, 1 }
     local UI = { theme = T, widgets = {}, pages = {}, inputs = {} }
 
+    -- Controls read their values when they show, and on UI.RefreshAll()
+    -- while shown. A hidden control (a hidden card, a closed page) never
+    -- reads, so its getters only run when what they read exists.
     local function Register(w)
         table.insert(UI.widgets, w)
+        w:HookScript("OnShow", function(self)
+            if self.Refresh then self.Refresh(self) end
+        end)
         return w
     end
 
@@ -3896,7 +3903,7 @@ function lib:New(theme)
     ---------------------------------------------------------------------------
     function UI.RefreshAll()
         for _, w in ipairs(UI.widgets) do
-            if w.Refresh then w.Refresh(w) end
+            if w.Refresh and w:IsVisible() then w.Refresh(w) end
         end
         for _, p in ipairs(UI.pages) do
             if p:IsVisible() then p:Layout() end

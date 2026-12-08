@@ -36,8 +36,10 @@ win:Select("general")
   constructors are plain functions: `UI.Check(...)`, not `UI:Check(...)`.
 - Controls read their value through `get` and write it through `set`. They
   never store it themselves.
-- `UI.RefreshAll()` re-reads every control, re-applies `showIf`/`enableIf` and
-  lays out the visible pages. Call it after changing data from code.
+- `UI.RefreshAll()` re-reads every shown control, re-applies `showIf`/`enableIf`
+  and lays out the visible pages. Call it after changing data from code. A
+  control also reads its values when it shows; a hidden one never reads, so
+  the getters of a hidden card only run once what they read exists.
 - `UI.OnRefresh` (optional) runs at the end of every `RefreshAll`. Use it to
   update texts that are not controls (a card title, a note).
 - `UI.strings` holds the texts the lib shows on its own (`confirm`, `search`,
