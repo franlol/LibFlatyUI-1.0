@@ -38,7 +38,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 27
+local MAJOR, MINOR = "LibFlatyUI-1.0", 28
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -3903,7 +3903,8 @@ function lib:New(theme)
     ---------------------------------------------------------------------------
     function UI.RefreshAll()
         for _, w in ipairs(UI.widgets) do
-            if w.Refresh and w:IsVisible() then w.Refresh(w) end
+            -- addons may add plain tables { Refresh = fn }: those always run
+            if w.Refresh and (not w.IsVisible or w:IsVisible()) then w.Refresh(w) end
         end
         for _, p in ipairs(UI.pages) do
             if p:IsVisible() then p:Layout() end
