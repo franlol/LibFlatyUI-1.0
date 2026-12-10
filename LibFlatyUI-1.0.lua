@@ -38,7 +38,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 28
+local MAJOR, MINOR = "LibFlatyUI-1.0", 29
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -1916,7 +1916,8 @@ function lib:New(theme)
     --                                 14 px in per level, with a thin elbow
     --                                 joining it to the row above (a part
     --                                 of the row above, like joined lines)
-    --   opts.spell(item)           -> spell ID: spell tooltip on hover
+    --   opts.spell(item)           -> spell ID: spell tooltip on hover; Ctrl or
+    --                                 Shift click with the chat open links it
     --   opts.empty                 text shown when there are no rows (or a
     --                                 function that returns it)
     --   opts.rows                  visible rows (default 8)
@@ -2378,6 +2379,14 @@ function lib:New(theme)
                     return
                 end
                 if not item then return end
+                -- a spell row, modified click with the chat open: its link
+                local id = opts.spell and not (type(item) == "table" and item.header) and opts.spell(item)
+                if id and (IsControlKeyDown() or IsShiftKeyDown()) and ChatFrameUtil
+                    and ChatFrameUtil.GetActiveWindow() then
+                    local link = C_Spell.GetSpellLink(id)
+                    if link then ChatFrameUtil.InsertLink(link) end
+                    return
+                end
                 if type(item) == "table" and item.header then
                     if item.leaf then return end
                     toggled = item   -- the next refresh slides the rows
