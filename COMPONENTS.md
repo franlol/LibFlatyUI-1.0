@@ -377,11 +377,11 @@ text, nil for none), `opts.enabled()`, `opts.onClick(button)`, `height`
 (48), `fontSize` (16).
 
 **`UI.TileGrid(parent, opts)`** (row): items as tiles in columns (`columns`
-3, `tileHeight` 72, `rows` shown 3; the wheel scrolls by rows). A tile has
+3, `tileHeight` 96, `rows` shown 3; the wheel scrolls by rows). A tile has
 `icon(item)` with `iconBorder(item)`, `title(item)` with `titleColor`, a tag
 on the right (`tag(item)` returns text, color, filled: a filled box with
-dark text, and arrow: "up" or "down" for a triangle before an unfilled tag), a big `value(item)` with `valueColor`, and `chart(item)` (Chart
-data) drawn faint in its lower part. `border(item)` gives a 2 px frame,
+dark text, and arrow: "up" or "down" for a triangle before an unfilled tag), a big `value(item)` with `valueColor` (the tag sits on its right), and `chart(item)` (Chart
+data) in a darker band along the bottom. `border(item)` gives a 2 px frame,
 `glow(item)` a soft light that breathes, `mark(item)` a thin line along the
 top (all colors, nil for none). `onClick(item, button)`, `tooltip(item,
 tip)`, `empty`.
