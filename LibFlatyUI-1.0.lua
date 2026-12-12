@@ -4238,8 +4238,9 @@ function lib:New(theme)
             t.tag = CreateFrame("Frame", nil, t, "BackdropTemplate")
             t.tag:SetBackdrop({ bgFile = FLAT })
             t.tag:SetHeight(18)
-            t.tag:SetPoint("RIGHT", t, "RIGHT", -10, 0)
-            t.tag:SetPoint("BOTTOM", t.value, "BOTTOM", 0, -2)
+            -- placed from the tile and the icon only: the value leans on the
+            -- tag, so the tag must not lean on the value
+            t.tag:SetPoint("TOPRIGHT", t, "TOPRIGHT", -10, -39)
             t.tag.text = UI.Text(t.tag, "", T.labelFont)
             t.tag.text:SetPoint("RIGHT", t.tag, "RIGHT", 0, 0)
             t.tag.arrow = NewTriangle(t.tag)
