@@ -75,6 +75,8 @@ win:Select("general")
 | A live feed of found things with an action per row (auctions, loot) | `List` with `action`, `cells`, `flash`, `glow` | your own rows of buttons |
 | How far a long task is (a scan, an import) | `Progress` | a `Note` with a percent |
 | Session totals at a glance (gold, kills, deals) | `Stats` | `Note` rows with numbers |
+| Values over time (a price, a running total) | `Chart` | a list of numbers |
+| A small trend in each row of a list | `List` with a `chart` cell | a text arrow alone |
 | Explaining something the label can't say | `Note` (or `tip` on the row) | a note that repeats the label |
 | Grouping related options | `Card` | |
 | Splitting one card into named groups | `Heading` | a second card with 1 row |
@@ -312,7 +314,7 @@ shows `opts.rows` rows (default 8) and scrolls when longer.
 | `nameColor(item)` | `{r,g,b}`: name color (item quality) |
 | `sub(item)` | grey second line under the name; give the list `rowHeight` 30+ |
 | `iconSize`, `iconBorder(item)` | icon side (16); `{r,g,b}` 1 px frame around it |
-| `cells` | `{ { title, width, text = fn(item), color = fn or {r,g,b} }, ... }`: right-aligned value columns; titles go in the `columns` strip |
+| `cells` | `{ { title, width, text = fn(item), color = fn or {r,g,b} }, ... }`: right-aligned value columns; titles go in the `columns` strip. A cell with `chart = fn(item)` draws a small chart of that data (see `Chart`) instead of a text |
 | `tag(item)` | a third return `true` draws the tag filled (a pill) |
 | `action` | `{ text = fn(item), onClick(i, item), style = fn(item), enabled = fn(item), width }`: a button at the end of the row; `text` nil: no button. Its click is a real mouse click, so it may run actions the game protects (buying) |
 | `faded(item)` | the row's texts dim (done, gone) |
@@ -337,7 +339,24 @@ a small label. `list = { { label, get, color }, ... }`, `get()` returns the
 text, `color` is `{r,g,b}` or a function. A value that changes lights up in
 the accent and fades back.
 
-Both change often: call `row.Refresh()` on each change, not `UI.RefreshAll()`.
+**`UI.Chart(parent, get, opts)`** (row): values over time in a dark box,
+value labels on the right with their grid lines. `get()` returns the data:
+
+| Field | Meaning |
+|---|---|
+| `series` | `{ { pts = { x1, y1, x2, y2, ... }, color, width, gap, fill, down }, ... }`: lines. `gap`: points further apart in x are not joined (a pause). `fill`: alpha of the area between the line and `base`. `down`: color of the parts under `base` (a total that can go negative) |
+| `lines` | `{ { y, color, dash = true, width, below = alpha }, ... }`: level lines (a limit, zero); `below` shades a band under it |
+| `marks` | `{ { x, y, color }, ... }`: dots (an event, a purchase) |
+| `base` | the y of `fill` and `down` (default 0) |
+| `x0`, `x1`, `y0`, `y1` | the range (default: fits everything) |
+
+Options: `height` (140), `yFormat(v)` (value label text), `xLabels(x0, x1)`
+returning `{ { x, text }, ... }` under the box, `tooltip(tip, x, y)` (the
+hover follows the first series: a line at the nearest point and the tooltip),
+`empty` (text when there is nothing to draw). Many points are thinned to the
+lowest and highest per 2 px, so dips and peaks stay.
+
+All three change often: call `row.Refresh()` on each change, not `UI.RefreshAll()`.
 
 ```lua
 card:Add(UI.Stats(card, {
@@ -348,6 +367,10 @@ local scan = UI.Progress(card, "Full scan", function()
     return done / total, ("%d%%"):format(done / total * 100)
 end)
 card:Add(scan)
+card:Add(UI.Chart(card, function()
+    return { series = { { pts = prices, gap = 300 } },
+        lines = { { dealPrice, { 0.42, 0.84, 0.42 }, dash = true } } }
+end, { yFormat = Gold }))
 ```
 
 ### Containers
