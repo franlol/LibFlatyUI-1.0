@@ -77,6 +77,9 @@ win:Select("general")
 | Session totals at a glance (gold, kills, deals) | `Stats` | `Note` rows with numbers |
 | Values over time (a price, a running total) | `Chart` | a list of numbers |
 | A small trend in each row of a list | `List` with a `chart` cell | a text arrow alone |
+| The one thing that matters now, big (the best offer, the target) | `Spotlight` | a list row with a bigger font |
+| The main action of a screen, done fast and often (buy, accept) | `BigButton` | a normal `Button` that moves with its row |
+| A few things to watch at a glance, each with its trend | `TileGrid` | a `List` with many columns |
 | Explaining something the label can't say | `Note` (or `tip` on the row) | a note that repeats the label |
 | Grouping related options | `Card` | |
 | Splitting one card into named groups | `Heading` | a second card with 1 row |
@@ -356,7 +359,34 @@ hover follows the first series: a line at the nearest point and the tooltip),
 `empty` (text when there is nothing to draw). Many points are thinned to the
 lowest and highest per 2 px, so dips and peaks stay.
 
-All three change often: call `row.Refresh()` on each change, not `UI.RefreshAll()`.
+**`UI.Spotlight(parent, get, opts)`** (row): one thing shown big in a box: a
+large icon with a frame and a soft light of its color, a title, two lines
+under it, a big value on the right with a line under it, and an optional bar
+on top that empties over a time. `get()` returns nil (the box shows
+`opts.empty` and `opts.emptySub`) or a view: `icon`, `iconBorder`, `title`,
+`titleColor`, `line1`, `line2` (color codes allowed), `value`, `valueColor`,
+`sub`, `subColor`, `border` (the box's frame), `timer = { start, length }`
+(GetTime() and seconds) and `timerColor`. Options: `height` (120),
+`tooltip(tip, view)`.
+
+**`UI.BigButton(parent, opts)`** (row): the one large button for the main
+action of a screen. Put it where it never moves, so the mouse can wait on it.
+It lights up (filled with the accent, one quick flash) while `opts.hot()` is
+true. `opts.text()`, `opts.key()` (a key shown in a small cap before the
+text, nil for none), `opts.enabled()`, `opts.onClick(button)`, `height`
+(48), `fontSize` (16).
+
+**`UI.TileGrid(parent, opts)`** (row): items as tiles in columns (`columns`
+3, `tileHeight` 72, `rows` shown 3; the wheel scrolls by rows). A tile has
+`icon(item)` with `iconBorder(item)`, `title(item)` with `titleColor`, a tag
+on the right (`tag(item)` returns text, color and filled: a filled box with
+dark text), a big `value(item)` with `valueColor`, and `chart(item)` (Chart
+data) drawn faint in its lower part. `border(item)` gives a 2 px frame,
+`glow(item)` a soft light that breathes, `mark(item)` a thin line along the
+top (all colors, nil for none). `onClick(item, button)`, `tooltip(item,
+tip)`, `empty`.
+
+All of these change often: call `row.Refresh()` on each change, not `UI.RefreshAll()`.
 
 ```lua
 card:Add(UI.Stats(card, {
