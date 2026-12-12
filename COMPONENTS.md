@@ -317,7 +317,7 @@ shows `opts.rows` rows (default 8) and scrolls when longer.
 | `nameColor(item)` | `{r,g,b}`: name color (item quality) |
 | `sub(item)` | grey second line under the name; give the list `rowHeight` 30+ |
 | `iconSize`, `iconBorder(item)` | icon side (16); `{r,g,b}` 1 px frame around it |
-| `cells` | `{ { title, width, text = fn(item), color = fn or {r,g,b} }, ... }`: right-aligned value columns; titles go in the `columns` strip. A cell with `chart = fn(item)` draws a small chart of that data (see `Chart`) instead of a text |
+| `cells` | `{ { title, width, text = fn(item), color = fn or {r,g,b} }, ... }`: right-aligned value columns; titles go in the `columns` strip. A cell with `chart = fn(item)` draws a small chart of that data (see `Chart`) instead of a text. `arrow = fn(item)` returning "up" or "down" puts a solid triangle of the cell color before its text (a trend) |
 | `tag(item)` | a third return `true` draws the tag filled (a pill) |
 | `action` | `{ text = fn(item), onClick(i, item), style = fn(item), enabled = fn(item), width }`: a button at the end of the row; `text` nil: no button. Its click is a real mouse click, so it may run actions the game protects (buying) |
 | `faded(item)` | the row's texts dim (done, gone) |
@@ -379,8 +379,8 @@ text, nil for none), `opts.enabled()`, `opts.onClick(button)`, `height`
 **`UI.TileGrid(parent, opts)`** (row): items as tiles in columns (`columns`
 3, `tileHeight` 72, `rows` shown 3; the wheel scrolls by rows). A tile has
 `icon(item)` with `iconBorder(item)`, `title(item)` with `titleColor`, a tag
-on the right (`tag(item)` returns text, color and filled: a filled box with
-dark text), a big `value(item)` with `valueColor`, and `chart(item)` (Chart
+on the right (`tag(item)` returns text, color, filled: a filled box with
+dark text, and arrow: "up" or "down" for a triangle before an unfilled tag), a big `value(item)` with `valueColor`, and `chart(item)` (Chart
 data) drawn faint in its lower part. `border(item)` gives a 2 px frame,
 `glow(item)` a soft light that breathes, `mark(item)` a thin line along the
 top (all colors, nil for none). `onClick(item, button)`, `tooltip(item,

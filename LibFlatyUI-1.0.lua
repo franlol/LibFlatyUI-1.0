@@ -218,6 +218,30 @@ local function NewGlyph(parent, kind, g)
     return f
 end
 
+-- Solid triangle (a rising or falling trend): a square texture with two
+-- corners pulled together. t:SetDirection("up" | "down" | nil: hidden)
+local function NewTriangle(parent, w, h)
+    local t = parent:CreateTexture(nil, "OVERLAY")
+    t:SetColorTexture(1, 1, 1, 1)
+    t:SetSize(w or 7, h or 6)
+    t:Hide()
+    function t:SetDirection(dir)
+        if not (dir and self.SetVertexOffset) then self:Hide() return end
+        local half = self:GetWidth() / 2
+        for v = 1, 4 do self:SetVertexOffset(v, 0, 0) end
+        -- vertices: 1 top left, 2 bottom left, 3 top right, 4 bottom right
+        if dir == "up" then
+            self:SetVertexOffset(1, half, 0)
+            self:SetVertexOffset(3, -half, 0)
+        else
+            self:SetVertexOffset(2, half, 0)
+            self:SetVertexOffset(4, -half, 0)
+        end
+        self:Show()
+    end
+    return t
+end
+
 -- Only one dropdown list can be open at a time, for every instance
 lib.openMenu = lib.openMenu
 lib.closer = lib.closer or CreateFrame("Frame")
@@ -2320,6 +2344,7 @@ function lib:New(theme)
                     fs:SetJustifyH("RIGHT")
                     fs:SetWordWrap(false)
                     line.cells[i] = fs
+                    if c.arrow then fs.arrow = NewTriangle(line) end
                 end
             end
             if opts.glow then
@@ -2479,6 +2504,7 @@ function lib:New(theme)
                 fs:SetPoint("RIGHT", -right, 0)
                 fs:SetWidth(c[2] or 50)
                 fs:SetShown(cellsOn and not doomed)
+                if fs.arrow and not fs:IsShown() then fs.arrow:Hide() end
                 if cellsOn and not doomed then right = right + (c[2] or 50) + 8 end
             end
 
@@ -2659,7 +2685,15 @@ function lib:New(theme)
                     fs:SetData(c.chart(item))
                 else
                     fs:SetText(c.text and c.text(item) or "")
-                    fs:SetTextColor(unpack(CellColor(c, item), 1, 3))
+                    local cc = CellColor(c, item)
+                    fs:SetTextColor(unpack(cc, 1, 3))
+                    if fs.arrow then
+                        -- the triangle sits just before the right-aligned text
+                        fs.arrow:ClearAllPoints()
+                        fs.arrow:SetPoint("RIGHT", fs, "RIGHT", -fs:GetStringWidth() - 3, 0)
+                        fs.arrow:SetVertexColor(cc[1], cc[2], cc[3])
+                        fs.arrow:SetDirection(fs:IsShown() and c.arrow(item) or nil)
+                    end
                 end
             end
             local secText
@@ -4162,7 +4196,8 @@ function lib:New(theme)
     --   opts.title(item), opts.titleColor(item)
     --   opts.value(item), opts.valueColor(item)
     --   opts.tag(item)                -> text, color, filled (a filled box
-    --                                    of the color with dark text)
+    --                                    of the color with dark text), arrow
+    --                                    ("up" / "down": a triangle before it)
     --   opts.chart(item)              -> chart data (see Charts) or nil
     --   opts.border(item)             -> color: a 2 px frame (nil: the usual)
     --   opts.glow(item)               -> color: a soft light that breathes
@@ -4201,7 +4236,9 @@ function lib:New(theme)
             t.tag:SetHeight(16)
             t.tag:SetPoint("TOPRIGHT", -6, -10)
             t.tag.text = UI.Text(t.tag, "", T.labelFont)
-            t.tag.text:SetPoint("CENTER")
+            t.tag.text:SetPoint("RIGHT", t.tag, "RIGHT", 0, 0)
+            t.tag.arrow = NewTriangle(t.tag)
+            t.tag.arrow:SetPoint("LEFT")
             t.title = UI.Text(t, "", T.labelFont)
             t.title:SetPoint("LEFT", t.icon, "RIGHT", 6, 0)
             t.title:SetPoint("RIGHT", t.tag, "LEFT", -4, 0)
@@ -4246,11 +4283,17 @@ function lib:New(theme)
             t.value:SetText(Call(opts.value, item) or "")
             local vc = Call(opts.valueColor, item) or T.text
             t.value:SetTextColor(vc[1], vc[2], vc[3])
-            local text, color, filled
-            if opts.tag then text, color, filled = opts.tag(item) end
+            local text, color, filled, arrow
+            if opts.tag then text, color, filled, arrow = opts.tag(item) end
             color = color or T.muted
             t.tag.text:SetText(text or "")
-            t.tag:SetWidth(t.tag.text:GetStringWidth() + (filled and 10 or 0))
+            if filled then arrow = nil end
+            local aw = arrow and 10 or 0
+            t.tag.text:ClearAllPoints()
+            t.tag.text:SetPoint("RIGHT", t.tag, "RIGHT", filled and -5 or 0, 0)
+            t.tag:SetWidth(t.tag.text:GetStringWidth() + (filled and 10 or 0) + aw)
+            t.tag.arrow:SetVertexColor(color[1], color[2], color[3])
+            t.tag.arrow:SetDirection(arrow)
             t.tag:SetShown(text ~= nil and text ~= "")
             if filled then
                 t.tag:SetBackdropColor(color[1], color[2], color[3], 1)
