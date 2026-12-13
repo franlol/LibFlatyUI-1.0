@@ -301,6 +301,7 @@ shows `opts.rows` rows (default 8) and scrolls when longer.
 | `onDropOn(from, to)` + `canDropOn(item, target)` | with `onReorder`: rows can also be dropped on a row. While dragging, the other rows stay still; the middle half of a row lights it up (drop on it), its top or bottom quarter shows an accent line at the gap (move there) |
 | `indent(item)` | levels: the row sits 14 px in per level, with a thin elbow to the row above (parts of it, like joined lines) |
 | `spell(item)` | spell ID: spell tooltip on hover |
+| `link(item)` | item link: a modified click does what it does on a bag item (Shift: into the open chat, else the auction house search; Ctrl: try it on) |
 | `empty` | text when there are no rows |
 | `onToggle(item)` | opens and closes group headers |
 | `richHeaders = true` | headers are full rows (lead, secondary, select) |

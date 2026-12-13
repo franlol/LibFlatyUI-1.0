@@ -38,7 +38,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 31
+local MAJOR, MINOR = "LibFlatyUI-1.0", 32
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -1942,6 +1942,10 @@ function lib:New(theme)
     --                                 of the row above, like joined lines)
     --   opts.spell(item)           -> spell ID: spell tooltip on hover; Ctrl or
     --                                 Shift click with the chat open links it
+    --   opts.link(item)            -> an item link: a modified click does what
+    --                                 it does on a bag item (Shift: into the
+    --                                 open chat, else the auction house
+    --                                 search; Ctrl: try it on)
     --   opts.empty                 text shown when there are no rows (or a
     --                                 function that returns it)
     --   opts.rows                  visible rows (default 8)
@@ -2411,6 +2415,10 @@ function lib:New(theme)
                     return
                 end
                 if not item then return end
+                -- an item row: a modified click as on a bag item
+                local link = opts.link and IsModifiedClick() and not (type(item) == "table" and item.header)
+                    and opts.link(item)
+                if link and HandleModifiedItemClick(link) then return end
                 -- a spell row, modified click with the chat open: its link
                 local id = opts.spell and not (type(item) == "table" and item.header) and opts.spell(item)
                 if id and (IsControlKeyDown() or IsShiftKeyDown()) and ChatFrameUtil
