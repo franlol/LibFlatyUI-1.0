@@ -38,7 +38,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 32
+local MAJOR, MINOR = "LibFlatyUI-1.0", 33
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -1755,6 +1755,110 @@ function lib:New(theme)
         end)
         r.Refresh = function() if not e:HasFocus() then e:SetText(get() or "") end end
         r.edit = e
+        return Register(r)
+    end
+
+    ---------------------------------------------------------------------------
+    -- Key binding: a field that shows a key ("Shift-B") and records a new
+    -- one. get() / set(key) use the game's binding names ("SHIFT-B",
+    -- "BUTTON4"; nil: none). Keys are read as the game's own Key Bindings
+    -- window reads them:
+    --   click        starts listening ("Press a key"); one field of the
+    --                instance listens at a time
+    --   a key        sets it, with Alt / Ctrl / Shift held. A modifier
+    --                alone waits for the key that goes with it.
+    --   middle or side mouse button   sets it
+    --   Escape, a left or right click, or the field hiding: cancels
+    --   x            clears the key (shown while one is set)
+    -- The field only records a key: binding it is up to the addon.
+    ---------------------------------------------------------------------------
+    local listening   -- the key field of this instance waiting for a key
+
+    function UI.KeyBind(parent, label, get, set, opts)
+        opts = opts or {}
+        opts.label = label
+        local top = label and -14 or 0
+        local r = Row(parent, (label and 14 or 0) + 20, opts)
+        if label then
+            r.label = UI.Text(r, label)
+            r.label:SetPoint("TOPLEFT")
+        end
+        local b = UI.Button(r, "", 150, 20)
+        b:SetPoint("TOPLEFT", 0, top)
+        b:SetPoint("TOPRIGHT", 0, top)
+        b:RegisterForClicks("AnyUp")
+        b.text:ClearAllPoints()
+        b.text:SetPoint("LEFT", 6, 0)
+        b.text:SetPoint("RIGHT", -22, 0)
+        b.text:SetJustifyH("LEFT")
+        b.text:SetWordWrap(false)
+        local clear = UI.Button(b, "x", 16, 16)
+        clear:SetPoint("RIGHT", -2, 0)
+        r.button = b
+
+        local function Show()
+            local key = get()
+            if listening == r then
+                b.text:SetText(UI.strings.pressKey)
+                b.text:SetTextColor(A[1], A[2], A[3])
+            elseif key then
+                b.text:SetText(GetBindingText(key))
+                b.text:SetTextColor(unpack(T.text))
+            else
+                b.text:SetText(UI.strings.notBound)
+                b.text:SetTextColor(unpack(T.muted))
+            end
+            clear:SetShown(key ~= nil and listening ~= r)
+            b.borderColor = listening == r and { A[1], A[2], A[3], 1 } or T.border
+            b:SetBackdropBorderColor(unpack(b.borderColor))
+        end
+
+        local function Stop()
+            if listening ~= r then return end
+            listening = nil
+            b:EnableKeyboard(false)
+            Show()
+        end
+
+        local function Listen()
+            if listening then listening.StopListening() end
+            listening = r
+            b:EnableKeyboard(true)
+            Show()
+        end
+
+        local function Record(key)
+            Stop()
+            set(CreateKeyChordStringUsingMetaKeyState(key))
+            Show()
+            Changed()
+        end
+
+        b:SetScript("OnKeyDown", function(_, key)
+            key = GetConvertedKeyOrButton(key)
+            if key == "ESCAPE" then Stop() return end
+            if IsKeyPressIgnoredForBinding(key) then return end
+            Record(key)
+        end)
+        b:SetScript("OnClick", function(_, button)
+            local key = GetConvertedKeyOrButton(button)
+            if listening == r and not (IsLeftMouseButton(button) or IsRightMouseButton(button)) then
+                Record(key)
+            elseif listening == r then
+                Stop()
+            elseif IsLeftMouseButton(button) then
+                Listen()
+            end
+        end)
+        clear:SetScript("OnClick", function()
+            set(nil)
+            Show()
+            Changed()
+        end)
+        r:HookScript("OnHide", Stop)
+
+        r.StopListening = Stop
+        r.Refresh = Show
         return Register(r)
     end
 
@@ -4857,6 +4961,8 @@ function lib:New(theme)
         cancel = "Cancel",
         reset = "Reset",
         none = "None",
+        pressKey = "Press a key",
+        notBound = "Not bound",
     }
 
     -- Media and shapes (see the Media section above lib:New)

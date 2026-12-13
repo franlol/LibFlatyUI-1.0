@@ -63,6 +63,7 @@ win:Select("general")
 | A guided setup in a few steps (first run) | `Steps` + `Buttons` (Back / Next) | `Tabs` |
 | Placing something on the screen | `Mover` | X / Y sliders alone |
 | A color | `Swatch` | |
+| A key the addon reacts to (buy, toggle) | `KeyBind` | an `Input` the user types a key name in |
 | A short text (name, label) | `Input` | `CodeBox` |
 | Long or multi-line text (code, import string) | `CodeBox` | `Input` |
 | Filtering a list | `SearchBox` | `Input` |
@@ -249,6 +250,15 @@ edits in place; `nil` shows an empty swatch that does not open.
 function that returns it) adds a red Reset button on the right, shown only
 while the color differs from the default. It asks first: "Click again to
 confirm" shows in place of the label.
+
+**`UI.KeyBind(parent, label, get, set, opts)`**: a field that shows a key
+and records a new one, read the way the game's Key Bindings window reads it.
+Click it ("Press a key"), then press a key: Alt, Ctrl and Shift held count
+(`"SHIFT-B"`), a modifier alone waits for its key, and middle or side mouse
+buttons count too. Escape, a left or right click, or hiding cancels; one field
+of the instance listens at a time. An x clears it (`set(nil)`). `get` and
+`set` use the game's binding names; binding the key is up to the addon (for
+example `SetOverrideBinding` while a window is open).
 
 ### Text
 
