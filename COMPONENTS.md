@@ -473,7 +473,8 @@ page area, status line. `opts = { name, title, version, width, height,
 navWidth, logo, status = false }`. With `name`, Escape closes it.
 - `win:AddNav(key, label, build, dot)`: `build(container)` runs the first time
   the page opens; `dot()` lights a dot next to the label.
-- `win:AddSection(label)`: small caption between nav buttons.
+- `win:AddSection(label)`: small caption between nav buttons. Every button
+  goes under a titled group; the pages start level with the first button.
 - `win:AddHeaderButton(label, onClick, isOn, tip)`: button in the header;
   `isOn()` lights it.
 - `win:AddSide(width, showIf)`: a column on the right of the pages, usually

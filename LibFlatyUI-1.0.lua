@@ -38,7 +38,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 35
+local MAJOR, MINOR = "LibFlatyUI-1.0", 36
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -4891,8 +4891,9 @@ function lib:New(theme)
     -- navigation buttons on the left, page area and an optional status line.
     --   opts = { name, title, version, width, height, navWidth (0: no
     --            navigation), logo (texture path), status (false: no status
-    --            line), alignNav (true: the pages start level with the
-    --            first navigation button, under the section titles) }
+    --            line) }
+    --   The pages start level with the first navigation button (section
+    --   titles above it push them down too).
     --   win:AddNav(key, label, build, dot)  build(container) runs on first open;
     --                                       dot() -> true/false shows a dot
     --   win:AddSection(label)               small caption in the navigation
@@ -4997,8 +4998,8 @@ function lib:New(theme)
         -- navigation and pages
         local navY = -50
         local navs, pages, builders, order = {}, {}, {}, {}
-        -- top of the pages (and the side column); opts.alignNav: level with
-        -- the first navigation button, under the section titles above it
+        -- top of the pages (and the side column): level with the first
+        -- navigation button, under the section titles above it
         local pageTop = -50
         local area = CreateFrame("Frame", nil, win)
         area:SetPoint("TOPLEFT", LEFT, pageTop)
@@ -5026,7 +5027,7 @@ function lib:New(theme)
             local t = UI.Text(win, label, "GameFontDisableSmall")
             t:SetPoint("TOPLEFT", 14, navY - 6)
             navY = navY - 22
-            if opts.alignNav and #order == 0 then
+            if #order == 0 then
                 pageTop = navY
                 area:SetPoint("TOPLEFT", LEFT, pageTop)
                 if side then side:SetPoint("TOPRIGHT", -T.pageMargin, pageTop) end
