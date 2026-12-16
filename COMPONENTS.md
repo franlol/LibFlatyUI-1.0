@@ -66,6 +66,7 @@ win:Select("general")
 | A color | `Swatch` | |
 | A key the addon reacts to (buy, toggle) | `KeyBind` | an `Input` the user types a key name in |
 | The profile page (use, new, copy, reset, delete, export, import) | `ProfileCards` | your own cards |
+| Minimap button, language and other addon-wide options (General page) | `AddonCard` + `MinimapButton` | your own LibDBIcon code |
 | Export and import of settings as text | `ShareCard` (or `Encode` / `Decode`) | `loadstring` |
 | A short text (name, label) | `Input` | `CodeBox` |
 | Long or multi-line text (code, import string) | `CodeBox` | `Input` |
@@ -524,6 +525,21 @@ text never asks.
 not `loadstring`: it reads tables, strings, numbers, true, false and nil
 only, so a pasted text can't run code. `Decode` returns the value, or nil
 and `"other"` (another tag) or `"damaged"`.
+
+### Addon card and minimap button
+
+**`UI.MinimapButton(opts)`**: the addon's minimap button, the same in every
+addon. It needs LibDBIcon and LibDataBroker embedded by the addon. Call it at
+`PLAYER_LOGIN`, once the saved settings exist. `name`, `version`, `icon`,
+`db` (LibDBIcon's saved table), `onClick()`, and optional `rightClick =
+{ label, func }`, `info()` (lines under the title, such as the profile in
+use) and `onToggle()`. The tooltip shows the name and version, the `info`
+lines, then what each click does. Returns `:IsShown()`, `:SetShown(on)`,
+`:Refresh()`.
+
+**`UI.AddonCard(page, col, opts)`**: the "Addon" card of the General page:
+`minimap` (the `MinimapButton` object) gives a "Minimap button" check,
+`language = { get, set }` an English / Español choice, `rows(card)` more rows.
 
 ### Helpers
 
