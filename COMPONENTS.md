@@ -66,6 +66,7 @@ win:Select("general")
 | A color | `Swatch` | |
 | A key the addon reacts to (buy, toggle) | `KeyBind` | an `Input` the user types a key name in |
 | The profile page (use, new, copy, reset, delete, export, import) | `ProfileCards` | your own cards |
+| Saved profiles (per character, per spec, import) | `lib.Profiles` + `ProfileCards{store}` | your own profile code |
 | Minimap button, language and other addon-wide options (General page) | `AddonCard` + `MinimapButton` | your own LibDBIcon code |
 | Export and import of settings as text | `ShareCard` (or `Encode` / `Decode`) | `loadstring` |
 | A short text (name, label) | `Input` | `CodeBox` |
@@ -508,13 +509,37 @@ that darkens the screen. Escape or Cancel closes it.
 
 ### Profiles
 
+**`lib.Profiles(db, opts)`**: the saved profiles, the same in every addon.
+Call it at `PLAYER_LOGIN` with the addon's saved table: it keeps
+`db.profiles[name]`, `db.profileOf[character]` and, with `bySpec`,
+`db.specOf[character]`. The character's key is `lib.CharacterKey()`
+("Name Surname - Realm"). `complete(p)` fills a profile (defaults,
+migrations) every time one loads, `loaded(p, name)` says which is in use
+(point `ns.P` at it), `apply()` runs after every change. `default` is the
+profile of a new character ("Default"; `false`: one named after it), and
+`formerKey` moves the choice saved under an older key. `bySpec` gives a
+profile per spec and follows spec changes. The store has `key`, `name`,
+`data`, and `:Use(name)`, `:Copy(from)`, `:Reset()`, `:Delete(name)`,
+`:Replace(data)`, `:Names()`.
+
+```lua
+ns.profiles = LibStub("LibFlatyUI-1.0").Profiles(MyAddonDB, {
+    complete = function(p) Fill(p, DEFAULTS) end,
+    loaded = function(p, name) ns.P, ns.profileName = p, name end,
+    apply = function() ns.ApplyAll() end,
+})
+```
+
 **`UI.ProfileCards(page, opts)`**: the standard profile page. "This
 character" (profile in use, new profile) and "Copy and reset" (copy from,
 reset, delete; each asks first) go in column `opts.col` (1), "Share" in
-`opts.shareCol` (2). The addon gives its own functions: `names()`,
+`opts.shareCol` (2). With `store` (a `lib.Profiles` store) it needs only
+`share = { tag, name }`, and shows the profile per spec rows when the store
+goes by spec. Without it the addon gives its own functions: `names()`,
 `current()`, `use(name)`, `copy(from)`, `reset()`, `delete(name)`, and
-`share` (the `ShareCard` options). `rows(card)` adds rows under "Profile in
-use", such as a profile per spec. Every action calls `UI.RefreshAll()`.
+`share` (the `ShareCard` options). Any of them given wins over the store's.
+`rows(card)` adds rows under "Profile in use". Every action calls
+`UI.RefreshAll()`.
 
 **`UI.ShareCard(page, col, opts)`**: export and import of one profile, for
 addons whose profiles work differently. `tag` ("MYADDON1") starts the text,
