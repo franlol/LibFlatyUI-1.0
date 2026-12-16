@@ -2301,8 +2301,9 @@ function lib:New(theme)
         -- game lays out the whole text again for each one: a long paste
         -- freezes it for seconds. The scroll follows once per frame. With
         -- oneCode, from the second character of a frame on it is a paste:
-        -- the characters are kept aside and the box stays empty, then the
-        -- next frame puts the pasted text in at once.
+        -- the characters are kept aside and the box is emptied every 64 of
+        -- them (emptying it costs too), then the next frame puts the pasted
+        -- text in at once.
         local cursorY, lineHeight
         local pasted, count = {}, 0
         local settle = CreateFrame("Frame", nil, box)
@@ -2311,7 +2312,7 @@ function lib:New(theme)
             e:SetScript("OnChar", function(self, c)
                 count = count + 1
                 pasted[count] = c
-                if count > 1 then self:SetText("") end
+                if count % 64 == 0 then self:SetText("") end
                 settle:Show()
             end)
         end
