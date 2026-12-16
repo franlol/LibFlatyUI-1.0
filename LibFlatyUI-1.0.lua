@@ -38,7 +38,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 38
+local MAJOR, MINOR = "LibFlatyUI-1.0", 39
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -4965,7 +4965,10 @@ function lib:New(theme)
         title:SetTextColor(1, 1, 1)
         title:SetText(opts.title or "")
         title:SetPoint("TOPLEFT", header, "TOPLEFT", 42, -6)
-        local version = UI.Text(header, opts.version and ("v" .. opts.version) or "", "GameFontDisableSmall")
+        -- release tags already carry the "v" (v1.2.3); a bare number gets one
+        local ver = opts.version or ""
+        if ver:find("^%d") then ver = "v" .. ver end
+        local version = UI.Text(header, ver, "GameFontDisableSmall")
         version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 6, 1)
         local subtitle = UI.Text(header, "", T.labelFont, { 0.6, 0.64, 0.71 })
         subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
