@@ -4,6 +4,7 @@
 local lib = LibStub("LibFlatyUI-1.0")
 if not lib.loading then return end
 local I = lib.internal
+local DarkOn = I.DarkOn
 local FLAT = I.FLAT
 local Gradient = I.Gradient
 local NewTriangle = I.NewTriangle
@@ -50,8 +51,6 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         return g
     end
 
-    -- Text colors on top of the brand color: dark, so they read on it
-    local function OnAccent() return { A[1] * 0.15, A[2] * 0.15, A[3] * 0.15 } end
 
     ---------------------------------------------------------------------------
     -- BigButton: the one large button for the main action of a screen. It
@@ -119,7 +118,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             if hot then
                 local k = over and 1.12 or 1
                 bg = { math.min(1, A[1] * k), math.min(1, A[2] * k), math.min(1, A[3] * k), 1 }
-                border, fg, capBg, capFg = { A[1], A[2], A[3], 1 }, OnAccent(), OnAccent(), A
+                border, fg, capBg, capFg = { A[1], A[2], A[3], 1 }, DarkOn(A), DarkOn(A), A
             else
                 bg, fg, capBg, capFg = T.button, T.muted, T.fieldDark, T.muted
                 border = over and { A[1], A[2], A[3], 1 } or T.border
@@ -418,8 +417,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             t.tag:SetShown(text ~= nil and text ~= "")
             if filled then
                 t.tag:SetBackdropColor(color[1], color[2], color[3], 1)
-                local d = { color[1] * 0.15, color[2] * 0.15, color[3] * 0.15 }
-                t.tag.text:SetTextColor(d[1], d[2], d[3])
+                t.tag.text:SetTextColor(unpack(DarkOn(color)))
             else
                 t.tag:SetBackdropColor(0, 0, 0, 0)
                 t.tag.text:SetTextColor(color[1], color[2], color[3])

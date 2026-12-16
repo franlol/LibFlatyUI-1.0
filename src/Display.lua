@@ -4,7 +4,7 @@
 local lib = LibStub("LibFlatyUI-1.0")
 if not lib.loading then return end
 local I = lib.internal
-local Animate, Jump = I.Animate, I.Jump
+local Animate = I.Animate
 local NewTick = I.NewTick
 
 lib.parts[#lib.parts + 1] = function(UI, P)
@@ -87,9 +87,9 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 if done then
                     b.box:SetBackdropColor(A[1], A[2], A[3], 1)
                     b.box:SetBackdropBorderColor(A[1], A[2], A[3], 1)
-                    b.label:SetTextColor(0.85, 0.85, 0.88)
+                    b.label:SetTextColor(unpack(T.textSoft))
                 elseif now then
-                    b.box:SetBackdropColor(A[1] * 0.3, A[2] * 0.3, A[3] * 0.3, 1)
+                    b.box:SetBackdropColor(unpack(T.selected))
                     b.box:SetBackdropBorderColor(A[1], A[2], A[3], 1)
                     b.label:SetTextColor(unpack(T.text))
                 else

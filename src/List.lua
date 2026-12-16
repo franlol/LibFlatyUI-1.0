@@ -4,6 +4,7 @@
 local lib = LibStub("LibFlatyUI-1.0")
 if not lib.loading then return end
 local I = lib.internal
+local DarkOn = I.DarkOn
 local Animate, Jump = I.Animate, I.Jump
 local FLAT = I.FLAT
 local Gradient = I.Gradient
@@ -204,15 +205,14 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             line:SetPoint("BOTTOMRIGHT")
             line:SetHeight(1)
             line:SetColorTexture(unpack(T.cardBorder))
-            local grey = { 0.55, 0.55, 0.6 }
-            cols.name = UI.Text(cols, opts.columns.name or "", T.labelFont, grey)
-            cols.sec = UI.Text(cols, opts.columns.secondary or "", T.labelFont, grey)
+            cols.name = UI.Text(cols, opts.columns.name or "", T.labelFont, T.dim)
+            cols.sec = UI.Text(cols, opts.columns.secondary or "", T.labelFont, T.dim)
             cols.sec:SetJustifyH("RIGHT")
-            cols.tag = UI.Text(cols, opts.columns.tag or "", T.labelFont, grey)
+            cols.tag = UI.Text(cols, opts.columns.tag or "", T.labelFont, T.dim)
             for _, fs in ipairs({ cols.name, cols.sec, cols.tag }) do fs:SetWordWrap(false) end
             cols.cells = {}
             for i, c in ipairs(CELLS) do
-                local fs = UI.Text(cols, c[1] or "", T.labelFont, grey)
+                local fs = UI.Text(cols, c[1] or "", T.labelFont, T.dim)
                 fs:SetJustifyH("RIGHT")
                 fs:SetWordWrap(false)
                 cols.cells[i] = fs
@@ -441,7 +441,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             line.sep:SetPoint("TOPRIGHT", -6, 0)
             line.sep:SetHeight(1)
             line.sep:SetColorTexture(1, 1, 1, 0.06)
-            line.exp = NewChevron(line, { 0.55, 0.55, 0.6 })
+            line.exp = NewChevron(line, T.dim)
             line.exp:SetPoint("LEFT", 6, 0)
             if opts.checked then
                 local c = CreateFrame("Button", nil, line, "BackdropTemplate")
@@ -518,7 +518,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             end
 
             if opts.onRemove then
-                line.remove = UI.Button(line, "x", 16, 16, function(self)
+                line.remove = UI.IconButton(line, "close", 16, function(self)
                     local l = self:GetParent()
                     if not l.item then return end
                     -- a double click is not a confirmation
@@ -539,8 +539,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                     armed = nil
                     opts.onRemove(l.index, l.item)
                     Changed()
-                end)
-                line.remove.text:SetTextColor(unpack(T.danger))
+                end, { style = "danger" })
                 line.remove:SetPoint("RIGHT", -3, 0)
             end
 
@@ -711,9 +710,9 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             line.exp:SetOpen(not item.closed, same)
             line.exp:Show()
             line.name:SetText(item.label or "")
-            if item.off then line.name:SetTextColor(0.45, 0.45, 0.45)
-            else line.name:SetTextColor(0.85, 0.85, 0.88) end
-            line.sec:SetTextColor(0.5, 0.5, 0.55)
+            if item.off then line.name:SetTextColor(unpack(T.disabled))
+            else line.name:SetTextColor(unpack(T.textSoft)) end
+            line.sec:SetTextColor(unpack(T.dim))
             line.tagBg:Hide()
             if line.sub then line.sub:SetText("") end
             if line.leadBorder then line.leadBorder:Hide() end
@@ -811,7 +810,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 lead:Hide()
             end
             line.name:SetText(opts.label(item, i) or "")
-            if opts.off and opts.off(item) then line.name:SetTextColor(0.45, 0.45, 0.45)
+            if opts.off and opts.off(item) then line.name:SetTextColor(unpack(T.disabled))
             else line.name:SetTextColor(unpack(opts.nameColor and opts.nameColor(item) or T.text, 1, 3)) end
             if line.sub then line.sub:SetText(opts.sub(item) or "") end
             for k, c in ipairs(CELLS) do
@@ -845,7 +844,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             if filled then
                 local c = tagColor or A
                 line.tagBg:SetColorTexture(c[1], c[2], c[3], 1)
-                line.tag:SetTextColor(0.05, 0.05, 0.06)
+                line.tag:SetTextColor(unpack(DarkOn(c)))
             else
                 line.tag:SetTextColor(unpack(tagColor or T.muted))
             end

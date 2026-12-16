@@ -4,7 +4,7 @@
 local lib = LibStub("LibFlatyUI-1.0")
 if not lib.loading then return end
 local I = lib.internal
-local Animate, Jump = I.Animate, I.Jump
+local Animate = I.Animate
 local NewChevron = I.NewChevron
 
 lib.parts[#lib.parts + 1] = function(UI, P)
@@ -293,7 +293,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             else head.line:SetColorTexture(1, 1, 1, 0.12) end
             head.line:SetPoint("RIGHT")
             if label then
-                head.text = UI.Text(head, label, T.titleFont, { 0.85, 0.85, 0.88 })
+                head.text = UI.Text(head, label, T.titleFont, T.textSoft)
                 head.text:SetPoint("LEFT")
                 head.text:SetWordWrap(false)
                 head.line:SetPoint("LEFT", head.text, "RIGHT", 10, 0)

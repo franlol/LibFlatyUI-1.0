@@ -4,6 +4,7 @@
 local lib = LibStub("LibFlatyUI-1.0")
 if not lib.loading then return end
 local I = lib.internal
+local NewChevron = I.NewChevron
 local SetTextureOrAtlas = I.SetTextureOrAtlas
 
 -- Only one dropdown list can be open at a time, for every instance
@@ -35,7 +36,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     function UI.ScrollBar(parent, onScroll)
         local bar = CreateFrame("Frame", nil, parent, "BackdropTemplate")
         bar:SetWidth(8)
-        UI.Backdrop(bar, T.fieldDark, { 0.2, 0.2, 0.25, 1 })
+        UI.Backdrop(bar, T.fieldDark, T.windowBorder)
         bar:EnableMouse(true)
         local thumb = CreateFrame("Frame", nil, bar)
         thumb:SetSize(6, 16)
@@ -281,18 +282,10 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         b.text:SetPoint("RIGHT", -16, 0)
         b.text:SetJustifyH("LEFT")
         b.text:SetWordWrap(false)
-        -- the arrow: a thick chevron in the brand color
-        b.arrow = CreateFrame("Frame", nil, b)
-        b.arrow:SetSize(8, 5)
-        b.arrow:SetPoint("RIGHT", -6, 0)
-        for i, x in ipairs({ 0, 8 }) do
-            local line = b.arrow:CreateLine(nil, "OVERLAY")
-            line:SetThickness(2)
-            line:SetColorTexture(A[1], A[2], A[3], 1)
-            line:SetStartPoint("TOPLEFT", b.arrow, x, 0)
-            line:SetEndPoint("BOTTOMLEFT", b.arrow, 4, 0)
-            b.arrow[i] = line
-        end
+        -- the arrow: the chevron mark in the brand color, pointing down
+        b.arrow = NewChevron(b, A)
+        b.arrow:SetPoint("RIGHT", -5, 0)
+        b.arrow:SetOpen(true)
         r.button = b
 
         local function Opts() return type(options) == "function" and options() or options end

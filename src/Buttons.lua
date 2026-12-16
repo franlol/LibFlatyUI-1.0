@@ -139,14 +139,13 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     --   opts.confirm = true  asks first: red border and "Click again to
     --                  confirm" in a tooltip until the second click
     ---------------------------------------------------------------------------
-    local GLYPH_COLOR = { 0.8, 0.8, 0.84 }
 
     function UI.IconButton(parent, icon, size, onClick, opts)
         opts = opts or {}
         size = size or 16
         local b = UI.Button(parent, "", size, size, onClick)
         local danger = opts.style == "danger"
-        local base = danger and T.danger or GLYPH_COLOR
+        local base = danger and T.danger or T.textSoft
         if GLYPHS[icon] then
             b.glyph = NewGlyph(b, icon, math.floor(size * 0.5 + 0.5))
             b.glyph:SetFrameLevel(b:GetFrameLevel() + 1)
@@ -170,7 +169,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 local on = opts.isOn()
                 if on then
                     b.borderColor = { A[1], A[2], A[3], 1 }
-                    b:SetBackdropColor(A[1] * 0.3, A[2] * 0.3, A[3] * 0.3, 1)
+                    b:SetBackdropColor(unpack(T.selected))
                 else
                     b.borderColor = T.border
                     b:SetBackdropColor(unpack(T.button))

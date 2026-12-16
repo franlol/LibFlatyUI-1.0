@@ -78,6 +78,9 @@ end
 -- Animate(frame, goal, time, draw, from): from where it is (from: there).
 -- Jump(frame, value, draw): straight to value, stopping any run.
 -- frame.animGoal is where it goes (or is).
+-- Text color on a fill of color c: a dark shade of it, so it reads
+local function DarkOn(c) return { c[1] * 0.15, c[2] * 0.15, c[3] * 0.15 } end
+
 local function AnimStep(self, elapsed)
     local v, goal = self.animValue, self.animGoal
     local d = elapsed / self.animTime
@@ -115,6 +118,10 @@ lib.defaultTheme = {
     cardBorder = { 0.19, 0.19, 0.235, 1 },
     text = { 1, 1, 1 },
     muted = { 0.65, 0.65, 0.65 },
+    textSoft = { 0.85, 0.85, 0.88 },        -- names in lists, labels of steps and navigation
+    dim = { 0.55, 0.55, 0.6 },              -- column titles, secondary values
+    disabled = { 0.45, 0.45, 0.45 },        -- items turned off
+    selected = nil,                         -- (nil: a dark shade of the accent)
     danger = { 1, 0.45, 0.35 },
     success = { 0.42, 0.84, 0.42 },
     labelFont = "GameFontHighlightSmall",
@@ -140,7 +147,8 @@ end
 function lib:New(theme)
     local T = Merge(lib.defaultTheme, theme)
     local A = T.accent
-    T.navSelected = T.navSelected or { A[1] * 0.3, A[2] * 0.3, A[3] * 0.3, 1 }
+    T.selected = T.selected or { A[1] * 0.3, A[2] * 0.3, A[3] * 0.3, 1 }
+    T.navSelected = T.navSelected or T.selected
     local UI = { theme = T, widgets = {}, pages = {}, inputs = {} }
     local P = {}   -- what the parts of this instance share
     for _, part in ipairs(lib.parts) do part(UI, P) end
@@ -150,4 +158,4 @@ end
 -- for the other files of the lib
 I.MAJOR, I.FLAT = MAJOR, FLAT
 I.SetTextureOrAtlas, I.Gradient = SetTextureOrAtlas, Gradient
-I.Animate, I.Jump = Animate, Jump
+I.Animate, I.Jump, I.DarkOn = Animate, Jump, DarkOn

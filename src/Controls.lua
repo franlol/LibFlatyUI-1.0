@@ -252,7 +252,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             for _, b in ipairs(r.buttons) do
                 if b.value == cur then
                     b.borderColor = { A[1], A[2], A[3], 1 }
-                    b:SetBackdropColor(A[1] * 0.3, A[2] * 0.3, A[3] * 0.3, 1)
+                    b:SetBackdropColor(unpack(T.selected))
                     b.text:SetTextColor(1, 1, 1)
                 else
                     b.borderColor = T.border

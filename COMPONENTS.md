@@ -657,10 +657,12 @@ Pass any of these to `:New(theme)`. Colors are `{ r, g, b[, a] }`.
 | Key | Default | Use |
 |---|---|---|
 | `accent` | green | brand color: titles, checks, selection, thumbs |
-| `window`, `windowBorder`, `header`, `nav`, `navSelected` | dark | window parts (`navSelected`: a dark shade of the accent) |
+| `window`, `windowBorder`, `header`, `nav`, `navSelected` | dark | window parts (`navSelected`: `selected`) |
+| `selected` | a dark shade of the accent | the fill of what is picked or on (a segment, an icon button, the current step) |
 | `button`, `border`, `field`, `fieldDark` | dark | controls |
 | `card`, `cardBorder` | dark | cards |
 | `text`, `muted`, `danger`, `success` | | text colors |
+| `textSoft`, `dim`, `disabled` | greys | names in lists and navigation; column titles and secondary values; items turned off |
 | `labelFont`, `titleFont` | `GameFontHighlightSmall`, `GameFontNormal` | fonts |
 | `rowHeight` | 18 | height of a one-line control |
 | `gap` | 10 | space between rows of a card |

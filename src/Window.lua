@@ -91,11 +91,11 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         if ver:find("^%d") then ver = "v" .. ver end
         local version = UI.Text(header, ver, "GameFontDisableSmall")
         version:SetPoint("BOTTOMLEFT", title, "BOTTOMRIGHT", 6, 1)
-        local subtitle = UI.Text(header, "", T.labelFont, { 0.6, 0.64, 0.71 })
+        local subtitle = UI.Text(header, "", T.labelFont, T.muted)
         subtitle:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -2)
         function win:SetSubtitle(text) subtitle:SetText(text or "") end
 
-        local close = UI.Button(header, "X", 22, 20, function() win:Hide() end)
+        local close = UI.IconButton(header, "close", 20, function() win:Hide() end)
         close:SetPoint("RIGHT", -10, 0)
         local lastButton = close
         function win:AddHeaderButton(label, onClick, isOn, tip)
@@ -107,7 +107,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 b.Refresh = function()
                     if isOn() then
                         b.borderColor = { A[1], A[2], A[3], 1 }
-                        b:SetBackdropColor(A[1] * 0.3, A[2] * 0.3, A[3] * 0.3, 1)
+                        b:SetBackdropColor(unpack(T.selected))
                     else
                         b.borderColor = T.border
                         b:SetBackdropColor(unpack(T.button))
@@ -163,7 +163,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             for key, nb in pairs(navs) do
                 local on = key == win.current
                 nb:SetBackdropColor(unpack(on and T.navSelected or T.nav))
-                nb.text:SetTextColor(unpack(on and T.text or { 0.85, 0.85, 0.88 }))
+                nb.text:SetTextColor(unpack(on and T.text or T.textSoft))
                 if nb.dot then
                     local lit = nb.dotFn()
                     nb.dot:SetColorTexture(lit and A[1] or 0.3, lit and A[2] or 0.3, lit and A[3] or 0.35, 1)
