@@ -2295,14 +2295,27 @@ function lib:New(theme)
             self:SetVerticalScroll(math.min(max, math.max(0, self:GetVerticalScroll() - d * 30)))
             Update()
         end)
-        e:SetScript("OnCursorChanged", function(_, _, y, _, lineHeight)
-            local top, view = sf:GetVerticalScroll(), sf:GetHeight()
-            y = -y
-            if y < top then sf:SetVerticalScroll(y)
-            elseif y + lineHeight > top + view then sf:SetVerticalScroll(y + lineHeight - view) end
+        -- A paste arrives one character at a time, each with its own text
+        -- and cursor change: measuring the text on each one freezes the game
+        -- on a long paste. The scroll follows once, on the next frame.
+        local cursorY, lineHeight
+        local settle = CreateFrame("Frame", nil, box)
+        settle:Hide()
+        settle:SetScript("OnUpdate", function(self)
+            self:Hide()
+            if cursorY then
+                local top, view = sf:GetVerticalScroll(), sf:GetHeight()
+                if cursorY < top then sf:SetVerticalScroll(cursorY)
+                elseif cursorY + lineHeight > top + view then sf:SetVerticalScroll(cursorY + lineHeight - view) end
+                cursorY = nil
+            end
             Update()
         end)
-        e:SetScript("OnTextChanged", Update)
+        e:SetScript("OnCursorChanged", function(_, _, y, _, h)
+            cursorY, lineHeight = -y, h
+            settle:Show()
+        end)
+        e:SetScript("OnTextChanged", function() settle:Show() end)
         e:SetScript("OnEscapePressed", e.ClearFocus)
         e:HookScript("OnEditFocusGained", function() Hover(box, true) end)
         e:HookScript("OnEditFocusLost", function() Hover(box, false) end)
