@@ -275,7 +275,9 @@ moves to the next input of the instance.
 x to clear it, `onChange(text)` on every key. The edit box is `row.edit`.
 
 **`UI.CodeBox(parent, height, opts)`**: multi-line text with its own scroll.
-Set and read the text through `row.edit`.
+Set and read the text through `row.edit`. `opts.oneCode`: the box holds
+one pasted code (an export): a paste replaces its text and arrives at once,
+with no freeze however long it is (`ShareCard` uses it).
 
 **`UI.EditBox(parent, w, h)`**: a bare themed edit box (not a row), for
 building your own controls.

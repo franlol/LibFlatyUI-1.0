@@ -2266,6 +2266,8 @@ function lib:New(theme)
 
     -- Multi-line text box with its own scroll (code, long text).
     -- height = visible height; the edit box is row.edit
+    -- opts.oneCode: the box holds one pasted code (an export): a paste
+    -- replaces its text and arrives at once, however long
     function UI.CodeBox(parent, height, opts)
         local r = Row(parent, height, opts)
         local box = CreateFrame("Frame", nil, r, "BackdropTemplate")
@@ -2295,14 +2297,35 @@ function lib:New(theme)
             self:SetVerticalScroll(math.min(max, math.max(0, self:GetVerticalScroll() - d * 30)))
             Update()
         end)
-        -- A paste arrives one character at a time, each with its own text
-        -- and cursor change: measuring the text on each one freezes the game
-        -- on a long paste. The scroll follows once, on the next frame.
+        -- A paste arrives one character at a time in the same frame, and the
+        -- game lays out the whole text again for each one: a long paste
+        -- freezes it for seconds. The scroll follows once per frame. With
+        -- oneCode, from the second character of a frame on it is a paste:
+        -- the characters are kept aside and the box stays empty, then the
+        -- next frame puts the pasted text in at once.
         local cursorY, lineHeight
+        local pasted, count = {}, 0
         local settle = CreateFrame("Frame", nil, box)
         settle:Hide()
+        if opts and opts.oneCode then
+            e:SetScript("OnChar", function(self, c)
+                count = count + 1
+                pasted[count] = c
+                if count > 1 then self:SetText("") end
+                settle:Show()
+            end)
+        end
         settle:SetScript("OnUpdate", function(self)
             self:Hide()
+            if count > 1 then
+                local text = table.concat(pasted, "", 1, count)
+                count = 0
+                e:SetText(text)
+                e:SetCursorPosition(0)
+                sf:SetVerticalScroll(0)
+                cursorY = nil
+            end
+            count = 0
             if cursorY then
                 local top, view = sf:GetVerticalScroll(), sf:GetHeight()
                 if cursorY < top then sf:SetVerticalScroll(cursorY)
@@ -5450,7 +5473,7 @@ function lib:New(theme)
 
     function UI.ShareCard(page, col, opts)
         local card = page:Add(col, UI.Card(page.content, S("share"), S("shareSub")))
-        local box = card:Add(UI.CodeBox(card, opts.height or 160))
+        local box = card:Add(UI.CodeBox(card, opts.height or 160, { oneCode = true }))
         -- the message line is always there (empty or not): no layout jumps
         local status = card:Add(UI.Note(card, " "))
         local function Say(text) status:SetText(text) page:Layout() end
