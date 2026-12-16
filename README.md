@@ -62,7 +62,7 @@ externals:
 and in your TOC, after LibStub:
 
 ```
-Libs\LibFlatyUI-1.0\LibFlatyUI-1.0.lua
+Libs\LibFlatyUI-1.0\LibFlatyUI-1.0.xml
 ```
 
 Keep it at `Libs\LibFlatyUI-1.0`: the lib finds its `Media` folder there.

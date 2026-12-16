@@ -1,0 +1,20 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <Script file="LibFlatyUI-1.0.lua"/>
+    <Script file="src\Marks.lua"/>
+    <Script file="src\Serialize.lua"/>
+    <Script file="src\Base.lua"/>
+    <Script file="src\Media.lua"/>
+    <Script file="src\Buttons.lua"/>
+    <Script file="src\Controls.lua"/>
+    <Script file="src\Menus.lua"/>
+    <Script file="src\Inputs.lua"/>
+    <Script file="src\List.lua"/>
+    <Script file="src\Layout.lua"/>
+    <Script file="src\Display.lua"/>
+    <Script file="src\Charts.lua"/>
+    <Script file="src\Showcase.lua"/>
+    <Script file="src\Dialogs.lua"/>
+    <Script file="src\Window.lua"/>
+    <Script file="src\Profiles.lua"/>
+    <Script file="src\Addon.lua"/>
+</Ui>

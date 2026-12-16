@@ -4,7 +4,7 @@
 
 1. Read `COMPONENTS.md` first. It tells you which component fits each need,
    and the design rules every window follows.
-2. Use the comments above each constructor in `LibFlatyUI-1.0.lua` for the
+2. Use the comments above each constructor in `src/` for the
    exact options.
 3. Don't build one-off widgets in an addon. If something is missing, add it to
    the lib.
@@ -28,6 +28,13 @@
   media path depends on it.
 - **Keep old calls working.** New options are optional, and defaults keep the
   current look.
-- **Check before committing:** `luac -p LibFlatyUI-1.0.lua`, and look for
+- **Files:** `LibFlatyUI-1.0.xml` loads `LibFlatyUI-1.0.lua` (the library,
+  theme and `lib:New`), then `src/` in order. A file opens with
+  `if not lib.loading then return end` (an older copy skips) and adds its
+  components with `lib.parts[#lib.parts + 1] = function(UI, P) ... end`.
+  It names what it takes from other files at its top (`lib.internal` for
+  file-level helpers, `P` inside an instance) and hands on what others use.
+  A new file goes in the xml.
+- **Check before committing:** `luac -p` on every file, and look for
   accidental globals (`luac -p -l -l` and search for `SETTABUP _ENV`).
 - Comments and docs use plain, short sentences.
