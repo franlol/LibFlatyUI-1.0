@@ -627,6 +627,25 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             return x + 14 + 6
         end
 
+        -- The tag column, then the value cells, leftwards from right (a row
+        -- and the titles strip share it). tagOn false: the tag takes no room;
+        -- cellsOn false: the cells hide. Returns the next free right edge.
+        local function PlaceColumns(tag, cells, right, tagOn, cellsOn)
+            tag:ClearAllPoints()
+            tag:SetPoint("RIGHT", -right, 0)
+            tag:SetWidth(math.max(1, tagW))
+            if tagW > 0 and tagOn then right = right + tagW + 8 end
+            for i = #CELLS, 1, -1 do
+                local fs, cw = cells[i], CELLS[i][2] or 50
+                fs:ClearAllPoints()
+                fs:SetPoint("RIGHT", -right, 0)
+                fs:SetWidth(cw)
+                fs:SetShown(cellsOn)
+                if cellsOn then right = right + cw + 8 end
+            end
+            return right
+        end
+
         -- Shares the row from the right: [x], tag column, secondary (up to
         -- 40%, never leaving the name under MIN_NAME), then the name.
         -- doomed (waiting for the second click on x): the message wins, the
@@ -635,20 +654,11 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             local W = rowW - 1 - inset
             local right = RIGHT0
             if ACT then right = right + ACT_W + 8 end
-            line.tag:ClearAllPoints()
-            line.tag:SetPoint("RIGHT", -right, 0)
-            line.tag:SetWidth(math.max(1, tagW))
             line.tag:SetText(doomed and "" or (tagText or ""))
             if line.tagBg:IsShown() then line.tagBg:SetWidth(Measure(tagText) + 8) end
-            if tagW > 0 and not doomed then right = right + tagW + 8 end
-            for i = #CELLS, 1, -1 do
-                local fs, c = line.cells[i], CELLS[i]
-                fs:ClearAllPoints()
-                fs:SetPoint("RIGHT", -right, 0)
-                fs:SetWidth(c[2] or 50)
-                fs:SetShown(cellsOn and not doomed)
+            right = PlaceColumns(line.tag, line.cells, right, not doomed, cellsOn and not doomed and true or false)
+            for _, fs in ipairs(line.cells) do
                 if fs.arrow and not fs:IsShown() then fs.arrow:Hide() end
-                if cellsOn and not doomed then right = right + (c[2] or 50) + 8 end
             end
 
             local sw = Measure(secText)
@@ -927,17 +937,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 elseif opts.lead then nameX = nameX + 14 end
                 local right = RIGHT0 + inset - 1
                 if ACT then right = right + ACT_W + 8 end
-                cols.tag:ClearAllPoints()
-                cols.tag:SetPoint("RIGHT", -right, 0)
-                cols.tag:SetWidth(math.max(1, tagW))
-                if tagW > 0 then right = right + tagW + 8 end
-                for i = #CELLS, 1, -1 do
-                    local fs, cw = cols.cells[i], CELLS[i][2] or 50
-                    fs:ClearAllPoints()
-                    fs:SetPoint("RIGHT", -right, 0)
-                    fs:SetWidth(cw)
-                    right = right + cw + 8
-                end
+                right = PlaceColumns(cols.tag, cols.cells, right, true, true)
                 local secW = math.min(Measure(cols.sec:GetText()), math.floor((rowW - 2) * 0.4))
                 cols.sec:ClearAllPoints()
                 cols.sec:SetPoint("RIGHT", -right, 0)
