@@ -38,7 +38,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 33
+local MAJOR, MINOR = "LibFlatyUI-1.0", 34
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -618,6 +618,213 @@ function lib.ShapeBorder(frame)
     function sb:SetGlow(color) self.glowColor = color Layout() end
     Layout()
     return sb
+end
+
+-------------------------------------------------------------------------------
+-- Settings as text (profile export / import)
+--
+--   lib.Serialize(value)   -> text: a Lua table constructor with sorted keys
+--   lib.Deserialize(text)  -> value, or nil and "damaged"
+--   lib.Encode(tag, value) -> "TAG:" .. text
+--   lib.Decode(tag, text)  -> value, or nil and "other" (no "TAG:" at the
+--                             start) or "damaged"
+--
+-- Deserialize is a parser, not loadstring: it reads tables, strings,
+-- numbers, true, false and nil, and nothing else. A pasted text can't run
+-- code. Values that are not data (functions, frames) and loops back to a
+-- table already written are left out.
+-------------------------------------------------------------------------------
+local MAX_DEPTH = 100
+
+local function KeyOrder(a, b)
+    local ta, tb = type(a), type(b)
+    if ta ~= tb then return ta < tb end
+    if ta == "number" or ta == "string" then return a < b end
+    return tostring(a) < tostring(b)
+end
+
+local function WriteNumber(v, out)
+    if v ~= v then
+        out[#out + 1] = "nil"
+    elseif v == math.huge then
+        out[#out + 1] = "1e999"
+    elseif v == -math.huge then
+        out[#out + 1] = "-1e999"
+    else
+        out[#out + 1] = ("%.14g"):format(v)
+    end
+end
+
+local function IsData(v)
+    local t = type(v)
+    return t == "table" or t == "string" or t == "number" or t == "boolean"
+end
+
+local function Write(v, out, open)
+    local t = type(v)
+    if t == "table" then
+        if open[v] then out[#out + 1] = "nil" return end
+        open[v] = true
+        out[#out + 1] = "{"
+        local keys = {}
+        for k, x in pairs(v) do
+            local kt = type(k)
+            if (kt == "string" or kt == "boolean" or (kt == "number" and k == k)) and IsData(x) then
+                keys[#keys + 1] = k
+            end
+        end
+        table.sort(keys, KeyOrder)
+        for _, k in ipairs(keys) do
+            out[#out + 1] = "["
+            Write(k, out, open)
+            out[#out + 1] = "]="
+            Write(v[k], out, open)
+            out[#out + 1] = ","
+        end
+        out[#out + 1] = "}"
+        open[v] = nil
+    elseif t == "string" then
+        -- %q breaks a line with a backslash and the line break: "\n" keeps
+        -- the text on one line
+        out[#out + 1] = (("%q"):format(v):gsub("\n", "n"))
+    elseif t == "number" then
+        WriteNumber(v, out)
+    elseif t == "boolean" then
+        out[#out + 1] = v and "true" or "false"
+    else
+        out[#out + 1] = "nil"
+    end
+end
+
+function lib.Serialize(value)
+    local out = {}
+    Write(value, out, {})
+    return table.concat(out)
+end
+
+local ESCAPES = { a = "\a", b = "\b", f = "\f", n = "\n", r = "\r", t = "\t", v = "\v",
+    ["\\"] = "\\", ['"'] = '"', ["'"] = "'", ["\n"] = "\n" }
+
+-- The parser: s is the text, pos the next character to read. Each Read*
+-- returns the value and the position after it, or raises "damaged".
+local function Fail() error("damaged", 0) end
+
+local function Skip(s, pos)
+    return s:find("[^%s]", pos) or #s + 1
+end
+
+local function ReadString(s, pos)
+    local quote = s:sub(pos, pos)
+    local parts, i = {}, pos + 1
+    while true do
+        local j = s:find("[\\\n" .. quote .. "]", i)
+        if not j then Fail() end
+        local c = s:sub(j, j)
+        parts[#parts + 1] = s:sub(i, j - 1)
+        if c == quote then
+            return table.concat(parts), j + 1
+        elseif c == "\n" then
+            Fail()
+        end
+        -- an escape
+        local e = s:sub(j + 1, j + 1)
+        if ESCAPES[e] then
+            parts[#parts + 1] = ESCAPES[e]
+            i = j + 2
+        else
+            local digits = s:match("^%d%d?%d?", j + 1)
+            if not digits or tonumber(digits) > 255 then Fail() end
+            parts[#parts + 1] = string.char(tonumber(digits))
+            i = j + 1 + #digits
+        end
+    end
+end
+
+local function ReadNumber(s, pos)
+    -- the whole token (digits, letters, dots), and the exponent's sign
+    local text = s:match("^%-?[%d%.][%w%.]*", pos)
+    if text and text:match("[eE]$") then
+        local exp = s:match("^[%+%-]%d+", pos + #text)
+        if exp then text = text .. exp end
+    end
+    local n = text and tonumber(text)
+    if not n then Fail() end
+    return n, pos + #text
+end
+
+local WORDS = { ["true"] = true, ["false"] = false, inf = math.huge }
+
+local ReadValue
+
+local function ReadTable(s, pos, depth)
+    if depth > MAX_DEPTH then Fail() end
+    local t, n = {}, 0
+    pos = Skip(s, pos + 1)
+    while s:sub(pos, pos) ~= "}" do
+        local c = s:sub(pos, pos)
+        local key, value
+        if c == "" then Fail() end
+        if c == "[" then
+            key, pos = ReadValue(s, Skip(s, pos + 1), depth + 1)
+            pos = Skip(s, pos)
+            if s:sub(pos, pos) ~= "]" then Fail() end
+            pos = Skip(s, pos + 1)
+            if s:sub(pos, pos) ~= "=" then Fail() end
+            value, pos = ReadValue(s, Skip(s, pos + 1), depth + 1)
+            if key == nil or key ~= key then Fail() end
+        else
+            local name = s:match("^[%a_][%w_]*", pos)
+            local after = name and Skip(s, pos + #name)
+            if name and s:sub(after, after) == "=" and s:sub(after + 1, after + 1) ~= "=" then
+                key = name
+                value, pos = ReadValue(s, Skip(s, after + 1), depth + 1)
+            else
+                n = n + 1
+                key = n
+                value, pos = ReadValue(s, pos, depth + 1)
+            end
+        end
+        t[key] = value
+        pos = Skip(s, pos)
+        local sep = s:sub(pos, pos)
+        if sep == "," or sep == ";" then
+            pos = Skip(s, pos + 1)
+        elseif sep ~= "}" then
+            Fail()
+        end
+    end
+    return t, pos + 1
+end
+
+function ReadValue(s, pos, depth)
+    local c = s:sub(pos, pos)
+    if c == "{" then return ReadTable(s, pos, depth) end
+    if c == '"' or c == "'" then return ReadString(s, pos) end
+    if c == "-" and s:match("^%-inf", pos) and not s:match("^%-inf[%w_]", pos) then
+        return -math.huge, pos + 4
+    end
+    if c:match("[%d%.%-]") then return ReadNumber(s, pos) end
+    local word = s:match("^[%a_][%w_]*", pos)
+    if word == "nil" then return nil, pos + 3 end
+    if word and WORDS[word] ~= nil then return WORDS[word], pos + #word end
+    Fail()
+end
+
+function lib.Deserialize(text)
+    if type(text) ~= "string" then return nil, "damaged" end
+    local ok, value, pos = pcall(ReadValue, text, Skip(text, 1), 1)
+    if not ok or Skip(text, pos) <= #text then return nil, "damaged" end
+    return value
+end
+
+function lib.Encode(tag, value)
+    return tag .. ":" .. lib.Serialize(value)
+end
+
+function lib.Decode(tag, text)
+    local body = type(text) == "string" and text:match("^%s*(.-)%s*$")
+    if not body or body:sub(1, #tag + 1) ~= tag .. ":" then return nil, "other" end
+    return lib.Deserialize(body:sub(#tag + 2))
 end
 
 -------------------------------------------------------------------------------
@@ -4963,7 +5170,168 @@ function lib:New(theme)
         none = "None",
         pressKey = "Press a key",
         notBound = "Not bound",
+        -- profile cards (UI.ProfileCards, UI.ShareCard)
+        thisCharacter = "This character",
+        thisCharacterSub = "Each character uses one profile. Several characters can share it.",
+        profileInUse = "Profile in use",
+        newProfile = "New profile",
+        newProfileTip = "Type a name and press Enter: a new profile with the default settings.",
+        copyAndReset = "Copy and reset",
+        copyFrom = "Copy from",
+        copy = "Copy",
+        replaceAsk = "This replaces every setting of the profile in use. Continue?",
+        resetProfile = "Reset this profile",
+        deleteProfile = "Delete profile",
+        delete = "Delete",
+        deleteAsk = "Delete the profile \"%s\"?",
+        share = "Share",
+        shareSub = "Export this profile as text, or paste one to import it.",
+        export = "Export",
+        import = "Import",
+        copied = "Copied to the box: press Ctrl+C.",
+        imported = "Profile imported.",
+        notProfile = "This is not a %s profile.",
+        damaged = "The text is damaged.",
     }
+    local ENGLISH = {}
+    for k, v in pairs(UI.strings) do ENGLISH[k] = v end
+    -- an addon's own UI.strings may lack the newer keys: English then
+    local function S(key) return UI.strings[key] or ENGLISH[key] end
+
+    -- Every text the library shows goes through L: L["Cancel"] -> the
+    -- translation (an addon's locale table, falling back to the English key)
+    function UI.Translate(L)
+        UI.strings = setmetatable({}, { __index = function(_, key)
+            local en = ENGLISH[key]
+            return en and L[en]
+        end })
+    end
+
+    -- Settings as text (see lib.Serialize above lib:New)
+    UI.Serialize, UI.Deserialize = lib.Serialize, lib.Deserialize
+    UI.Encode, UI.Decode = lib.Encode, lib.Decode
+
+    ---------------------------------------------------------------------------
+    -- Profile cards: the same profile page in every addon.
+    --
+    -- UI.ShareCard(page, col, opts): export / import of one profile.
+    --   opts.tag      text before the ":" of an export ("MYADDON1")
+    --   opts.name     addon name, for "This is not a <name> profile."
+    --   opts.get()    -> the table to export
+    --   opts.set(t)   puts an imported table in place (the text is already
+    --                 read: t is plain data). Return false, message to refuse it.
+    --   opts.ask      question before importing (default: replaceAsk)
+    --   opts.height   height of the text box (160)
+    --
+    -- UI.ProfileCards(page, opts): "This character" and "Copy and reset" in
+    -- column opts.col (1), "Share" in opts.shareCol (2; false = none).
+    --   opts.names()        -> sorted list of profile names
+    --   opts.current()      -> the profile in use
+    --   opts.use(name)      makes name the profile in use (a new name: a new
+    --                       profile with the default settings)
+    --   opts.copy(from), opts.reset(), opts.delete(name)
+    --   opts.subtitle       subtitle of "This character" (default: thisCharacterSub)
+    --   opts.rows(card)     adds more rows under "Profile in use" (e.g. a
+    --                       profile per spec)
+    --   opts.share          ShareCard options (tag, name, get, set)
+    -- Every action calls UI.RefreshAll() after it. Returns a table with the
+    -- cards: character, manage, share.
+    ---------------------------------------------------------------------------
+    local OK_COLOR, ERR_COLOR = "|cff6bd66b", "|cffff6b61"
+
+    function UI.ShareCard(page, col, opts)
+        local card = page:Add(col, UI.Card(page.content, S("share"), S("shareSub")))
+        local box = card:Add(UI.CodeBox(card, opts.height or 160))
+        -- the message line is always there (empty or not): no layout jumps
+        local status = card:Add(UI.Note(card, " "))
+        local function Say(text) status:SetText(text) page:Layout() end
+        card:Add(UI.Buttons(card, {
+            { S("export"), function()
+                box.edit:SetText(lib.Encode(opts.tag, opts.get()))
+                box.edit:SetFocus()
+                box.edit:HighlightText()
+                Say(S("copied"))
+            end, "accent" },
+            { S("import"), function()
+                local data, why = lib.Decode(opts.tag, box.edit:GetText())
+                if type(data) ~= "table" then
+                    Say(ERR_COLOR .. (why == "other" and S("notProfile"):format(opts.name) or S("damaged")) .. "|r")
+                    return
+                end
+                UI.Dialog(opts.ask or S("replaceAsk"), S("import"), function()
+                    local ok, err = opts.set(data)
+                    if ok == false then
+                        Say(ERR_COLOR .. (err or S("damaged")) .. "|r")
+                    else
+                        Say(OK_COLOR .. S("imported") .. "|r")
+                    end
+                    UI.RefreshAll()
+                end)
+            end },
+        }))
+        card.box, card.status = box, status
+        return card
+    end
+
+    function UI.ProfileCards(page, opts)
+        local col = opts.col or 1
+        local function List(others)
+            local out = {}
+            for _, name in ipairs(opts.names()) do
+                if not (others and name == opts.current()) then out[#out + 1] = { name, name } end
+            end
+            return out
+        end
+        local function HasOthers() return #List(true) > 0 end
+        local cards = {}
+
+        local card = page:Add(col, UI.Card(page.content, S("thisCharacter"), opts.subtitle or S("thisCharacterSub")))
+        card:Add(UI.Dropdown(card, S("profileInUse"), function() return List(false) end,
+            opts.current, function(v) opts.use(v) UI.RefreshAll() end))
+        if opts.rows then opts.rows(card) end
+        local newName = ""
+        card:Add(UI.Input(card, S("newProfile"), function() return newName end, function(v)
+            v = strtrim(v or "")
+            if v == "" then return end
+            opts.use(v)
+            newName = ""
+            UI.RefreshAll()
+        end, { tip = S("newProfileTip") }))
+        cards.character = card
+
+        -- actions, no pick-then-apply: the button lists the other profiles,
+        -- the one picked is confirmed in a dialog (it replaces or removes a lot)
+        card = page:Add(col, UI.Card(page.content, S("copyAndReset")))
+        card:Add(UI.Buttons(card, {
+            { S("copyFrom") .. "...", function(self)
+                UI.Menu(self, List(true), function(name)
+                    UI.Dialog(S("replaceAsk"), S("copy"), function()
+                        opts.copy(name)
+                        UI.RefreshAll()
+                    end)
+                end)
+            end },
+        }, { enableIf = HasOthers }))
+        card:Add(UI.Buttons(card, {
+            { S("resetProfile"), function() opts.reset() UI.RefreshAll() end, "danger", confirm = true },
+        }))
+        card:Add(UI.Buttons(card, {
+            { S("deleteProfile") .. "...", function(self)
+                UI.Menu(self, List(true), function(name)
+                    UI.Dialog(S("deleteAsk"):format(name), S("delete"), function()
+                        opts.delete(name)
+                        UI.RefreshAll()
+                    end)
+                end)
+            end, "danger" },
+        }, { enableIf = HasOthers }))
+        cards.manage = card
+
+        if opts.share and opts.shareCol ~= false then
+            cards.share = UI.ShareCard(page, opts.shareCol or 2, opts.share)
+        end
+        return cards
+    end
 
     -- Media and shapes (see the Media section above lib:New)
     UI.Media, UI.ResolveMedia = lib.Media, lib.ResolveMedia

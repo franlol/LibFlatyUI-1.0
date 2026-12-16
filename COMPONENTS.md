@@ -43,8 +43,9 @@ win:Select("general")
 - `UI.OnRefresh` (optional) runs at the end of every `RefreshAll`. Use it to
   update texts that are not controls (a card title, a note).
 - `UI.strings` holds the texts the lib shows on its own (`confirm`, `search`,
-  `accept`, `cancel`, `reset`, `none`). Replace them to translate, before building
-  the window.
+  `accept`, `cancel`, the profile cards...). `UI.Translate(L)` sends every one
+  through a locale table (`L["Cancel"]`), before building the window. A text
+  an addon leaves out shows in English.
 
 ## Picking a component
 
@@ -64,6 +65,8 @@ win:Select("general")
 | Placing something on the screen | `Mover` | X / Y sliders alone |
 | A color | `Swatch` | |
 | A key the addon reacts to (buy, toggle) | `KeyBind` | an `Input` the user types a key name in |
+| The profile page (use, new, copy, reset, delete, export, import) | `ProfileCards` | your own cards |
+| Export and import of settings as text | `ShareCard` (or `Encode` / `Decode`) | `loadstring` |
 | A short text (name, label) | `Input` | `CodeBox` |
 | Long or multi-line text (code, import string) | `CodeBox` | `Input` |
 | Filtering a list | `SearchBox` | `Input` |
@@ -497,6 +500,29 @@ from the same point of the screen, `set(x, y)` runs on every move. Call
 
 **`UI.Dialog(text, acceptText, onAccept, cancelText)`**: centered question
 that darkens the screen. Escape or Cancel closes it.
+
+### Profiles
+
+**`UI.ProfileCards(page, opts)`**: the standard profile page. "This
+character" (profile in use, new profile) and "Copy and reset" (copy from,
+reset, delete; each asks first) go in column `opts.col` (1), "Share" in
+`opts.shareCol` (2). The addon gives its own functions: `names()`,
+`current()`, `use(name)`, `copy(from)`, `reset()`, `delete(name)`, and
+`share` (the `ShareCard` options). `rows(card)` adds rows under "Profile in
+use", such as a profile per spec. Every action calls `UI.RefreshAll()`.
+
+**`UI.ShareCard(page, col, opts)`**: export and import of one profile, for
+addons whose profiles work differently. `tag` ("MYADDON1") starts the text,
+`name` goes in "This is not a <name> profile.", `get()` returns the table to
+export, `set(t)` puts an imported table in place (return `false, message` to
+refuse it). The text is read before the question shows: a wrong or damaged
+text never asks.
+
+**Settings as text**: `UI.Serialize(value)` / `UI.Deserialize(text)` and
+`UI.Encode(tag, value)` / `UI.Decode(tag, text)`. The reader is a parser,
+not `loadstring`: it reads tables, strings, numbers, true, false and nil
+only, so a pasted text can't run code. `Decode` returns the value, or nil
+and `"other"` (another tag) or `"damaged"`.
 
 ### Helpers
 
