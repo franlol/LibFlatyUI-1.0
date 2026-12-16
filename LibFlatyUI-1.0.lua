@@ -2266,7 +2266,7 @@ function lib:New(theme)
 
     -- Multi-line text box with its own scroll (code, long text).
     -- height = visible height; the edit box is row.edit
-    -- opts.oneCode: the box holds one pasted code (an export): a paste
+    -- opts.oneCode: the box holds one pasted code (an export): a long paste
     -- replaces its text and arrives at once, however long
     function UI.CodeBox(parent, height, opts)
         local r = Row(parent, height, opts)
@@ -2299,11 +2299,13 @@ function lib:New(theme)
         end)
         -- A paste arrives one character at a time in the same frame, and the
         -- game lays out the whole text again for each one: a long paste
-        -- freezes it for seconds. The scroll follows once per frame. With
-        -- oneCode, from the second character of a frame on it is a paste:
-        -- the characters are kept aside and the box is emptied every 64 of
-        -- them (emptying it costs too), then the next frame puts the pasted
-        -- text in at once.
+        -- freezes it for seconds. The scroll follows once per frame.
+        -- With oneCode the characters of a frame are kept aside too. Up to
+        -- CHUNK of them (typing, a short paste) the game's own insert stays;
+        -- past it, it is a long paste: the box is emptied every CHUNK
+        -- characters so each insert stays cheap, and the next frame puts the
+        -- pasted text in at once.
+        local CHUNK = 64
         local cursorY, lineHeight
         local pasted, count = {}, 0
         local settle = CreateFrame("Frame", nil, box)
@@ -2312,13 +2314,13 @@ function lib:New(theme)
             e:SetScript("OnChar", function(self, c)
                 count = count + 1
                 pasted[count] = c
-                if count % 64 == 0 then self:SetText("") end
+                if count % CHUNK == 0 then self:SetText("") end
                 settle:Show()
             end)
         end
         settle:SetScript("OnUpdate", function(self)
             self:Hide()
-            if count > 1 then
+            if count >= CHUNK then
                 local text = table.concat(pasted, "", 1, count)
                 count = 0
                 e:SetText(text)
