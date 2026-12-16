@@ -38,11 +38,27 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 40
+local MAJOR, MINOR = "LibFlatyUI-1.0", 41
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
 local FLAT = "Interface\\Buttons\\WHITE8X8"
+
+-- A file path, file ID or atlas name on a texture
+local function SetTextureOrAtlas(tex, path)
+    if type(path) == "string" and C_Texture.GetAtlasInfo(path) then
+        tex:SetAtlas(path)
+    else
+        tex:SetTexture(path)
+    end
+end
+
+-- One color fading along a texture, from alpha a1 to a2 (HORIZONTAL: left
+-- to right; VERTICAL: bottom to top)
+local function Gradient(tex, orientation, c, a1, a2)
+    tex:SetColorTexture(1, 1, 1, 1)
+    tex:SetGradient(orientation, CreateColor(c[1], c[2], c[3], a1), CreateColor(c[1], c[2], c[3], a2))
+end
 
 -------------------------------------------------------------------------------
 -- Theme
@@ -226,7 +242,7 @@ local function NewTriangle(parent, w, h)
     t:SetSize(w or 7, h or 6)
     t:Hide()
     function t:SetDirection(dir)
-        if not (dir and self.SetVertexOffset) then self:Hide() return end
+        if not dir then self:Hide() return end
         local half = self:GetWidth() / 2
         for v = 1, 4 do self:SetVertexOffset(v, 0, 0) end
         -- vertices: 1 top left, 2 bottom left, 3 top right, 4 bottom right
@@ -245,7 +261,7 @@ end
 -- Only one dropdown list can be open at a time, for every instance
 lib.openMenu = lib.openMenu
 lib.closer = lib.closer or CreateFrame("Frame")
-pcall(lib.closer.RegisterEvent, lib.closer, "GLOBAL_MOUSE_DOWN")
+lib.closer:RegisterEvent("GLOBAL_MOUSE_DOWN")
 lib.closer:SetScript("OnEvent", function()
     local m = lib.openMenu
     if not m then return end
@@ -357,7 +373,7 @@ function lib.ResolveMedia(path)
     local s, e = low:find("\\libflatyui-1.0\\media\\", 1, true)
     if s then return MEDIA .. unified:sub(e + 1) end
     local addon = low:match("^interface\\addons\\([^\\]+)\\")
-    if addon and C_AddOns and C_AddOns.IsAddOnLoaded then
+    if addon then
         local real = unified:match("^[^\\]+\\[^\\]+\\([^\\]+)\\")
         if not C_AddOns.IsAddOnLoaded(real) then return nil end
     end
@@ -413,11 +429,7 @@ end
 function lib.SetBgTexture(tex, path)
     local none = IsNone(path)
     local p = not none and lib.ResolveMedia(path) or FLAT
-    if not none and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(p) then
-        tex:SetAtlas(p)
-    else
-        tex:SetTexture(p)
-    end
+    SetTextureOrAtlas(tex, p)
     tex:SetShown(not none)
 end
 
@@ -429,19 +441,20 @@ function lib.SetFontFile(fs, path, size, flags)
     end
 end
 
--- Register ours in LibSharedMedia when an addon brings it
+-- Register ours in LibSharedMedia once, as soon as an addon brings it
+-- (now, or when a later addon loads); then stop listening
+lib.mediaEvents = lib.mediaEvents or CreateFrame("Frame")
 local function RegisterLSM()
     local lsm = LSM()
     if not lsm then return end
     for kind, list in pairs(OWN) do
         for _, e in ipairs(list) do lsm:Register(kind, PREFIX .. e[1], MEDIA .. e[2]) end
     end
+    lib.mediaEvents:UnregisterAllEvents()
 end
-RegisterLSM()
-lib.mediaEvents = lib.mediaEvents or CreateFrame("Frame")
 lib.mediaEvents:RegisterEvent("ADDON_LOADED")
-lib.mediaEvents:RegisterEvent("PLAYER_LOGIN")
 lib.mediaEvents:SetScript("OnEvent", RegisterLSM)
+RegisterLSM()
 
 -------------------------------------------------------------------------------
 -- Shapes: a mask (white shape that fills its file) and a glow (the same
@@ -867,9 +880,7 @@ local function CopyTable(t)
 end
 
 local function SpecGroup()
-    local g = C_SpecializationInfo and C_SpecializationInfo.GetActiveSpecGroup
-        and C_SpecializationInfo.GetActiveSpecGroup()
-    return g == 2 and 2 or 1
+    return C_SpecializationInfo.GetActiveSpecGroup() == 2 and 2 or 1
 end
 
 function lib.Profiles(db, opts)
@@ -952,7 +963,7 @@ function lib.Profiles(db, opts)
 
     if opts.bySpec then
         function store:HasDualSpec()
-            return GetNumSpecGroups and (GetNumSpecGroups() or 1) > 1 or false
+            return (GetNumSpecGroups() or 1) > 1
         end
         function store:SpecOn() return Specs() ~= nil end
         -- on: each spec starts with the profile in use; off: it stays
@@ -1004,6 +1015,63 @@ function lib:New(theme)
     local A = T.accent
     T.navSelected = T.navSelected or { A[1] * 0.3, A[2] * 0.3, A[3] * 0.3, 1 }
     local UI = { theme = T, widgets = {}, pages = {}, inputs = {} }
+
+    -- Texts the library shows on its own; replace them to translate
+    UI.strings = {
+        confirm = "Click again to confirm",
+        search = "Search...",
+        accept = "Accept",
+        cancel = "Cancel",
+        reset = "Reset",
+        none = "None",
+        pressKey = "Press a key",
+        notBound = "Not bound",
+        -- profile cards (UI.ProfileCards, UI.ShareCard)
+        thisCharacter = "This character",
+        thisCharacterSub = "Each character uses one profile. Several characters can share it.",
+        profileInUse = "Profile in use",
+        newProfile = "New profile",
+        newProfileTip = "Type a name and press Enter: a new profile with the default settings.",
+        copyAndReset = "Copy and reset",
+        copyFrom = "Copy from",
+        copy = "Copy",
+        replaceAsk = "This replaces every setting of the profile in use. Continue?",
+        resetProfile = "Reset this profile",
+        deleteProfile = "Delete profile",
+        delete = "Delete",
+        deleteAsk = "Delete the profile \"%s\"?",
+        share = "Share",
+        shareSub = "Export this profile as text, or paste one to import it.",
+        export = "Export",
+        import = "Import",
+        copied = "Copied to the box: press Ctrl+C.",
+        imported = "Profile imported.",
+        notProfile = "This is not a %s profile.",
+        damaged = "The text is damaged.",
+        profilePerSpec = "Profile per spec",
+        primarySpec = "Primary spec",
+        secondarySpec = "Secondary spec",
+        -- addon card and minimap button (UI.AddonCard, UI.MinimapButton)
+        addon = "Addon",
+        minimapButton = "Minimap button",
+        language = "Language",
+        click = "Click",
+        rightClick = "Right click",
+        openOptions = "Open the options",
+    }
+    local ENGLISH = {}
+    for k, v in pairs(UI.strings) do ENGLISH[k] = v end
+    -- an addon's own UI.strings may lack the newer keys: English then
+    local function S(key) return UI.strings[key] or ENGLISH[key] end
+
+    -- Every text the library shows goes through L: L["Cancel"] -> the
+    -- translation (an addon's locale table, falling back to the English key)
+    function UI.Translate(L)
+        UI.strings = setmetatable({}, { __index = function(_, key)
+            local en = ENGLISH[key]
+            return en and L[en]
+        end })
+    end
 
     -- Controls read their values when they show, and on UI.RefreshAll()
     -- while shown. A hidden control (a hidden card, a closed page) never
@@ -1063,7 +1131,7 @@ function lib:New(theme)
         r.showIf, r.enableIf, r.sub = opts.showIf, opts.enableIf, opts.sub
         if opts.tip then
             r:EnableMouse(true)
-            if r.SetMouseClickEnabled then r:SetMouseClickEnabled(false) end
+            r:SetMouseClickEnabled(false)
             UI.Tip(r, opts.label, opts.tip)
         end
         return r
@@ -1122,8 +1190,6 @@ function lib:New(theme)
         return b
     end
 
-    -- Turns a button into a two-step one: the first click asks to confirm,
-    -- the second one (within 3 seconds) runs the action
     -- The one two-step click of the lib (every "confirm" uses it): the
     -- first click arms the button (show(true)), a second one within
     -- CONFIRM_TIME runs action. A double click does not count. It disarms
@@ -1163,7 +1229,7 @@ function lib:New(theme)
             if on then
                 saved = b.text:GetText()
                 r, g, bl = b.text:GetTextColor()
-                b.text:SetText(armedText or UI.strings.confirm)
+                b.text:SetText(armedText or S("confirm"))
                 b.text:SetTextColor(1, 0.8, 0.3)
             else
                 b.text:SetText(saved)
@@ -1231,11 +1297,7 @@ function lib:New(theme)
             b.icon = b:CreateTexture(nil, "ARTWORK")
             b.icon:SetPoint("TOPLEFT", 2, -2)
             b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
-            if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(icon) then
-                b.icon:SetAtlas(icon)
-            else
-                b.icon:SetTexture(icon)
-            end
+            SetTextureOrAtlas(b.icon, icon)
         end
         if opts.tip then UI.Tip(b, opts.tip) end
         if opts.isOn then
@@ -1263,7 +1325,7 @@ function lib:New(theme)
                     b:SetBackdropBorderColor(unpack(b.borderColor))
                     if b.glyph then b.glyph:SetColor(unpack(T.danger, 1, 3)) end
                     GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
-                    GameTooltip:SetText(UI.strings.confirm, T.danger[1], T.danger[2], T.danger[3])
+                    GameTooltip:SetText(S("confirm"), T.danger[1], T.danger[2], T.danger[3])
                     GameTooltip:Show()
                 else
                     b.borderColor = T.border
@@ -1464,7 +1526,11 @@ function lib:New(theme)
             if step < 1 then v = tonumber(("%.4f"):format(v)) end
             return math.min(maxV, math.max(minV, v))
         end
-        local function Show(v) value:SetText(fmt and fmt(v) or tostring(v)) end
+        local shown   -- the value on show (the track and the text)
+        local function Show(v)
+            shown = v
+            value:SetText(fmt and fmt(v) or tostring(v))
+        end
         local function Commit(v)
             v = Round(v)
             if v ~= get() then
@@ -1499,9 +1565,10 @@ function lib:New(theme)
         plus:SetPoint("LEFT", s, "RIGHT", 3, 0)
 
         r.Refresh = function()
-            local v = get() or minV
-            s:SetValue(v)
-            Show(Round(v))
+            local v = Round(get() or minV)
+            if v == shown then return end
+            s:SetValue(v)   -- its OnValueChanged shows it
+            Show(v)
         end
         return Register(r)
     end
@@ -1659,10 +1726,8 @@ function lib:New(theme)
                 t.name:SetText(o[2])
                 if draw then
                     draw(t.holder, o[1], o[1] == cur)
-                elseif o[3] and C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(o[3]) then
-                    t.pic:SetAtlas(o[3])
                 else
-                    t.pic:SetTexture(o[3])
+                    SetTextureOrAtlas(t.pic, o[3])
                 end
                 Paint(t, o[1] == cur)
                 t:Show()
@@ -1770,7 +1835,10 @@ function lib:New(theme)
         end
     end
 
+    -- both skip the work when nothing changed (dropdowns refresh often)
     local function ApplyFont(fs, font)
+        if fs.flatyFont == (font or false) then return end
+        fs.flatyFont = font or false
         if font then
             if not fs:SetFont(font, 12, "") then fs:SetFontObject(T.labelFont) end
         else
@@ -1779,6 +1847,8 @@ function lib:New(theme)
     end
 
     local function ApplyTexture(frame, tex)
+        if frame.flatyTex == (tex or false) then return end
+        frame.flatyTex = tex or false
         if not frame.preview then
             if not tex then return end
             frame.preview = frame:CreateTexture(nil, "BORDER")
@@ -1786,13 +1856,7 @@ function lib:New(theme)
             frame.preview:SetPoint("BOTTOMRIGHT", -1, 1)
             frame.preview:SetVertexColor(A[1] * 0.6, A[2] * 0.6, A[3] * 0.6, 1)
         end
-        if tex then
-            if C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(tex) then
-                frame.preview:SetAtlas(tex)
-            else
-                frame.preview:SetTexture(tex)
-            end
-        end
+        if tex then SetTextureOrAtlas(frame.preview, tex) end
         frame.preview:SetShown(tex ~= nil)
     end
 
@@ -1800,35 +1864,25 @@ function lib:New(theme)
     -- same owner again closes it. list = { { value, label, font, texture }, ... }
     -- isCurrent(value) -> true marks the current choice (and the list opens
     -- scrolled to it); onPick(value) runs after the list closes.
-    local function OpenList(owner, list, isCurrent, onPick)
-        if lib.openMenu then
-            local was = lib.openMenu.owner
-            UI.CloseMenu()
-            if was == owner then return end
-        end
-        if #list == 0 then return end
-        local menu = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
-        UI.Backdrop(menu, { 0.06, 0.06, 0.08, 1 }, { A[1], A[2], A[3], 1 })
+    -- One list frame per instance, made on first use and filled on every
+    -- open (frames are never freed: a new one per open would pile up).
+    local ITEM_H = 18
+    local menu
+    local function MenuFrame()
+        if menu then return menu end
+        menu = CreateFrame("Frame", nil, UIParent, "BackdropTemplate")
+        UI.Backdrop(menu, { T.window[1], T.window[2], T.window[3], 1 }, { A[1], A[2], A[3], 1 })
         menu:SetFrameStrata("FULLSCREEN_DIALOG")
         menu:SetClampedToScreen(true)
-        menu.owner = owner
-        local shown = math.min(#list, MAX_ITEMS)
-        local width = math.max(owner:GetWidth(), 150)
-        menu:SetSize(width, shown * 18 + 4)
-        -- under the owner; a small owner (icon button) gets the list aligned
-        -- to its right edge, so it opens toward the window
-        if owner:GetWidth() < width then
-            menu:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -1)
-        else
-            menu:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -1)
-        end
         menu:EnableMouse(true)
-        local offset, maxOffset = 0, math.max(0, #list - MAX_ITEMS)
-        local items, bar = {}, nil
-        local function Fill()
-            for i = 1, shown do
-                local o = list[i + offset]
-                local it = items[i]
+        menu:Hide()
+        menu.items = {}
+        menu.offset = 0
+        function menu:Fill()
+            local list, isCurrent = self.list, self.isCurrent
+            for i = 1, self.shown do
+                local o = list[i + self.offset]
+                local it = self.items[i]
                 it.value = o and o[1]
                 ApplyFont(it.t, o and o[3])
                 ApplyTexture(it, o and o[4])
@@ -1836,48 +1890,83 @@ function lib:New(theme)
                 it.sel:SetShown(o ~= nil and isCurrent ~= nil and isCurrent(o[1]) and true or false)
             end
         end
-        local function ScrollTo(v)
-            offset = math.max(0, math.min(maxOffset, math.floor(v + 0.5)))
-            Fill()
-            if bar then bar:SetPos(offset) end
+        function menu:ScrollTo(v)
+            self.offset = math.max(0, math.min(self.maxOffset, math.floor(v + 0.5)))
+            self:Fill()
+            self.bar:SetPos(self.offset)
         end
-        local itemW = width - 4 - (maxOffset > 0 and 12 or 0)
-        for i = 1, shown do
-            local it = CreateFrame("Button", nil, menu)
-            it:SetSize(itemW, 18)
-            it:SetPoint("TOPLEFT", 2, -2 - (i - 1) * 18)
-            local hl = it:CreateTexture(nil, "HIGHLIGHT")
-            hl:SetAllPoints()
-            hl:SetColorTexture(1, 1, 1, 0.1)
-            it.sel = it:CreateTexture(nil, "ARTWORK")
-            it.sel:SetAllPoints()
-            it.sel:SetColorTexture(A[1], A[2], A[3], 0.2)
-            it.t = UI.Text(it, "")
-            it.t:SetPoint("LEFT", 4, 0)
-            it.t:SetPoint("RIGHT", -4, 0)
-            it.t:SetWordWrap(false)
-            it:SetScript("OnClick", function(self)
-                local v = self.value
-                UI.CloseMenu()
-                onPick(v)
-            end)
-            items[i] = it
+        menu.bar = UI.ScrollBar(menu, function(v) menu:ScrollTo(v) end)
+        menu.bar:SetPoint("TOPRIGHT", -3, -3)
+        menu.bar:SetPoint("BOTTOMRIGHT", -3, 3)
+        menu:SetScript("OnMouseWheel", function(self, d) self:ScrollTo(self.offset - d) end)
+        return menu
+    end
+    local function MenuItem(m, i)
+        local it = m.items[i]
+        if it then return it end
+        it = CreateFrame("Button", nil, m)
+        it:SetHeight(ITEM_H)
+        it:SetPoint("TOPLEFT", 2, -2 - (i - 1) * ITEM_H)
+        local hl = it:CreateTexture(nil, "HIGHLIGHT")
+        hl:SetAllPoints()
+        hl:SetColorTexture(1, 1, 1, 0.1)
+        it.sel = it:CreateTexture(nil, "ARTWORK")
+        it.sel:SetAllPoints()
+        it.sel:SetColorTexture(A[1], A[2], A[3], 0.2)
+        it.t = UI.Text(it, "")
+        it.t:SetPoint("LEFT", 4, 0)
+        it.t:SetPoint("RIGHT", -4, 0)
+        it.t:SetWordWrap(false)
+        it:SetScript("OnClick", function(self)
+            local v, pick = self.value, m.onPick
+            UI.CloseMenu()
+            pick(v)
+        end)
+        m.items[i] = it
+        return it
+    end
+
+    local function OpenList(owner, list, isCurrent, onPick)
+        if lib.openMenu then
+            local was = lib.openMenu.owner
+            UI.CloseMenu()
+            if was == owner then return end
         end
-        if maxOffset > 0 then
-            bar = UI.ScrollBar(menu, ScrollTo)
-            bar:SetPoint("TOPRIGHT", -3, -3)
-            bar:SetPoint("BOTTOMRIGHT", -3, 3)
-            bar:SetRange(maxOffset, shown / #list)
-            menu:EnableMouseWheel(true)
-            menu:SetScript("OnMouseWheel", function(_, d) ScrollTo(offset - d) end)
-            if isCurrent then
-                for k, o in ipairs(list) do
-                    if isCurrent(o[1]) then ScrollTo(k - math.ceil(shown / 2)) break end
-                end
+        if #list == 0 then return end
+        local m = MenuFrame()
+        m.owner, m.list, m.isCurrent, m.onPick = owner, list, isCurrent, onPick
+        m.shown = math.min(#list, MAX_ITEMS)
+        m.maxOffset = math.max(0, #list - MAX_ITEMS)
+        m.offset = 0
+        local width = math.max(owner:GetWidth(), 150)
+        m:SetSize(width, m.shown * ITEM_H + 4)
+        -- under the owner; a small owner (icon button) gets the list aligned
+        -- to its right edge, so it opens toward the window
+        m:ClearAllPoints()
+        if owner:GetWidth() < width then
+            m:SetPoint("TOPRIGHT", owner, "BOTTOMRIGHT", 0, -1)
+        else
+            m:SetPoint("TOPLEFT", owner, "BOTTOMLEFT", 0, -1)
+        end
+        local itemW = width - 4 - (m.maxOffset > 0 and 12 or 0)
+        for i = 1, m.shown do
+            local it = MenuItem(m, i)
+            it:SetWidth(itemW)
+            it:Show()
+        end
+        for i = m.shown + 1, #m.items do m.items[i]:Hide() end
+        local scrolls = m.maxOffset > 0
+        m.bar:SetRange(m.maxOffset, m.shown / #list)
+        m:EnableMouseWheel(scrolls)
+        local start = 0
+        if scrolls and isCurrent then
+            for k, o in ipairs(list) do
+                if isCurrent(o[1]) then start = k - math.ceil(m.shown / 2) break end
             end
         end
-        Fill()
-        lib.openMenu = menu
+        m:ScrollTo(start)
+        m:Show()
+        lib.openMenu = m
     end
 
     ---------------------------------------------------------------------------
@@ -1975,31 +2064,17 @@ function lib:New(theme)
         local prev = { r = c.r, g = c.g, b = c.b, a = c.a }
         local function Apply()
             c.r, c.g, c.b = ColorPickerFrame:GetColorRGB()
-            if hasAlpha then
-                c.a = (ColorPickerFrame.GetColorAlpha and ColorPickerFrame:GetColorAlpha())
-                    or (OpacitySliderFrame and 1 - OpacitySliderFrame:GetValue()) or 1
-            end
+            if hasAlpha then c.a = ColorPickerFrame:GetColorAlpha() end
             onChange()
         end
         local function Cancel()
             c.r, c.g, c.b, c.a = prev.r, prev.g, prev.b, prev.a
             onChange()
         end
-        if ColorPickerFrame.SetupColorPickerAndShow then
-            ColorPickerFrame:SetupColorPickerAndShow({
-                r = c.r, g = c.g, b = c.b, opacity = c.a or 1, hasOpacity = hasAlpha,
-                swatchFunc = Apply, opacityFunc = Apply, cancelFunc = Cancel,
-            })
-        else
-            ColorPickerFrame.func = Apply
-            ColorPickerFrame.opacityFunc = Apply
-            ColorPickerFrame.cancelFunc = Cancel
-            ColorPickerFrame.hasOpacity = hasAlpha
-            ColorPickerFrame.opacity = 1 - (c.a or 1)
-            ColorPickerFrame:SetColorRGB(c.r, c.g, c.b)
-            ColorPickerFrame:Hide()
-            ColorPickerFrame:Show()
-        end
+        ColorPickerFrame:SetupColorPickerAndShow({
+            r = c.r, g = c.g, b = c.b, opacity = c.a or 1, hasOpacity = hasAlpha,
+            swatchFunc = Apply, opacityFunc = Apply, cancelFunc = Cancel,
+        })
     end
 
     function UI.Swatch(parent, label, getColor, onChange, opts)
@@ -2025,12 +2100,12 @@ function lib:New(theme)
         -- Reset asks first (the shared two-step click); while armed,
         -- "Click again to confirm" shows in place of the label
         if opts.default then
-            r.reset = UI.Button(r, UI.strings.reset, 40, 16, nil, "danger")
+            r.reset = UI.Button(r, S("reset"), 40, 16, nil, "danger")
             r.reset:SetWidth(math.max(40, math.ceil(r.reset.text:GetStringWidth()) + 14))
             r.reset:SetPoint("RIGHT")
             r.label:SetPoint("RIGHT", r.reset, "LEFT", -6, 0)
             r.label:SetWordWrap(false)
-            r.msg = UI.Text(r, UI.strings.confirm, T.labelFont, T.danger)
+            r.msg = UI.Text(r, S("confirm"), T.labelFont, T.danger)
             r.msg:SetPoint("LEFT", s, "RIGHT", 6, 0)
             r.msg:SetPoint("RIGHT", r.reset, "LEFT", -6, 0)
             r.msg:SetWordWrap(false)
@@ -2129,7 +2204,10 @@ function lib:New(theme)
         e:HookScript("OnEditFocusLost", function(self)
             if opts.saveOnBlur then Save() else self:SetText(get() or "") end
         end)
-        r.Refresh = function() if not e:HasFocus() then e:SetText(get() or "") end end
+        r.Refresh = function()
+            local text = get() or ""
+            if not e:HasFocus() and e:GetText() ~= text then e:SetText(text) end
+        end
         r.edit = e
         return Register(r)
     end
@@ -2175,13 +2253,13 @@ function lib:New(theme)
         local function Show()
             local key = get()
             if listening == r then
-                b.text:SetText(UI.strings.pressKey)
+                b.text:SetText(S("pressKey"))
                 b.text:SetTextColor(A[1], A[2], A[3])
             elseif key then
                 b.text:SetText(GetBindingText(key))
                 b.text:SetTextColor(unpack(T.text))
             else
-                b.text:SetText(UI.strings.notBound)
+                b.text:SetText(S("notBound"))
                 b.text:SetTextColor(unpack(T.muted))
             end
             clear:SetShown(key ~= nil and listening ~= r)
@@ -2245,7 +2323,7 @@ function lib:New(theme)
         local e = UI.EditBox(r, 150)
         e:SetAllPoints()
         e:SetTextInsets(5, 20, 0, 0)
-        local placeholder = UI.Text(e, hint or UI.strings.search, T.labelFont, T.muted)
+        local placeholder = UI.Text(e, hint or S("search"), T.labelFont, T.muted)
         placeholder:SetPoint("LEFT", 6, 0)
         local clear = UI.Button(e, "x", 16, 16, function()
             e:SetText("")
@@ -2523,7 +2601,7 @@ function lib:New(theme)
         box:SetAllPoints()
         UI.Backdrop(box, T.fieldDark, T.border)
         box:SetFrameLevel(r:GetFrameLevel())
-        if r.SetClipsChildren then r:SetClipsChildren(true) end   -- sliding rows stay inside
+        r:SetClipsChildren(true)   -- sliding rows stay inside
 
         local offset, lines = 0, {}
         local grouped = false
@@ -2561,10 +2639,18 @@ function lib:New(theme)
         meterHolder:SetAlpha(0)
         local meter = meterHolder:CreateFontString(nil, "OVERLAY", T.labelFont)
         meter:SetPoint("TOPLEFT")
+        -- widths already measured: a refresh measures the tag of every item
+        -- (the tag column fits the longest); emptied when it grows too big
+        local widths, nWidths = {}, 0
         local function Measure(text)
             if not text or text == "" then return 0 end
+            local w = widths[text]
+            if w then return w end
             meter:SetText(text)
-            return math.ceil(meter:GetStringWidth())
+            w = math.ceil(meter:GetStringWidth())
+            if nWidths >= 1000 then widths, nWidths = {}, 0 end
+            widths[text], nWidths = w, nWidths + 1
+            return w
         end
 
         -- column titles
@@ -2669,20 +2755,20 @@ function lib:New(theme)
         -- onDropOn it may go half a row past both ends (to reach the gaps
         -- before the first row and after the last)
         local function DragTop()
-            local n = math.min(shown, #opts.items() - offset)
+            local n = math.min(shown, #rowsNow - offset)
             local slack = opts.onDropOn and h / 2 or 0
             local y = (r:GetTop() - 1 - hh) - CursorY() - grab
             return math.max(-slack, math.min((n - 1) * h + slack, y))
         end
         local function DropIndex()
             local i = math.floor((DragTop() + h / 2) / h) + 1 + offset
-            return math.max(1, math.min(#opts.items(), i))
+            return math.max(1, math.min(#rowsNow, i))
         end
         -- where the dragged row lands: on (a row index to drop on) or to (the
         -- index it takes when moved), and gap (the entry it lands before)
         local function Target()
             if not opts.onDropOn then return nil, DropIndex() end
-            local list = opts.items()
+            local list = rowsNow   -- no refresh while dragging: the shown rows
             local n = #list
             local rel = (DragTop() + h / 2) / h
             local slot = math.floor(rel)
@@ -2839,7 +2925,6 @@ function lib:New(theme)
             line.lead = line:CreateTexture(nil, "ARTWORK")
             line.name = UI.Text(line, "")
             line.name:SetWordWrap(false)
-            line.text = line.name   -- name used by decorate before 9
             line.sec = UI.Text(line, "", T.labelFont, T.muted)
             line.sec:SetJustifyH("RIGHT")
             line.sec:SetWordWrap(false)
@@ -2874,11 +2959,7 @@ function lib:New(theme)
                 -- accent frame plus a light that fades out to the right
                 line.light = line:CreateTexture(nil, "BACKGROUND", nil, 1)
                 line.light:SetAllPoints()
-                line.light:SetColorTexture(1, 1, 1, 1)
-                if not (CreateColor and pcall(line.light.SetGradient, line.light, "HORIZONTAL",
-                    CreateColor(A[1], A[2], A[3], 0.25), CreateColor(A[1], A[2], A[3], 0))) then
-                    line.light:SetColorTexture(A[1], A[2], A[3], 0.1)
-                end
+                Gradient(line.light, "HORIZONTAL", A, 0.25, 0)
                 line.frame = CreateFrame("Frame", nil, line, "BackdropTemplate")
                 line.frame:SetAllPoints()
                 line.frame:SetBackdrop({ edgeFile = FLAT, edgeSize = 1 })
@@ -3225,7 +3306,7 @@ function lib:New(theme)
             end
             local secText
             if doomed then
-                secText = UI.strings.confirm
+                secText = S("confirm")
                 line.sec:SetTextColor(unpack(T.danger))
             else
                 secText = opts.secondary and opts.secondary(item) or ""
@@ -3445,18 +3526,29 @@ function lib:New(theme)
             return b
         end
 
-        -- rows and line under the title; returns the full height
+        -- rows and line under the title; returns the full height. A row is
+        -- sized (OnWidth) and placed only when its width or place changes:
+        -- a page lays out on every refresh, and while a card folds on
+        -- every frame.
+        local subW, subH
         local function LayoutContent(self, width)
             self:SetWidth(width)
             local inner = width - 2 * P
             local top = P + 16
             if self.subtitle then
-                self.subtitle:SetWidth(inner)
-                top = top + self.subtitle:GetStringHeight() + 4
+                if subW ~= inner then
+                    subW = inner
+                    self.subtitle:SetWidth(inner)
+                    subH = self.subtitle:GetStringHeight()
+                end
+                top = top + subH + 4
             end
-            self.line:ClearAllPoints()
-            self.line:SetPoint("TOPLEFT", P, -(top + 2))
-            self.line:SetPoint("TOPRIGHT", -P, -(top + 2))
+            if self.lineTop ~= top then
+                self.lineTop = top
+                self.line:ClearAllPoints()
+                self.line:SetPoint("TOPLEFT", P, -(top + 2))
+                self.line:SetPoint("TOPRIGHT", -P, -(top + 2))
+            end
             local y = -(top + 10)
             local first = true
             local rows, vis = self.rows, {}
@@ -3483,15 +3575,21 @@ function lib:New(theme)
                 w:SetShown(visible)
                 if visible then
                     if w.enableIf then UI.SetEnabled(w, w.enableIf() and true or false) end
-                    w:SetWidth(inner)
-                    if w.OnWidth then w.OnWidth(inner) end
+                    if w.laidW ~= inner then
+                        w.laidW = inner
+                        w:SetWidth(inner)
+                        if w.OnWidth then w.OnWidth(inner) end
+                    end
                     -- a sub-option sits close under the row it depends on
                     -- (not under the title, when that row is hidden)
                     if w.sub and not first then y = y + T.gap - T.subGap end
                     if w.spaceAbove and not first then y = y - w.spaceAbove end
                     first = false
-                    w:ClearAllPoints()
-                    w:SetPoint("TOPLEFT", P, y)
+                    if w.laidY ~= y then
+                        w.laidY = y
+                        w:ClearAllPoints()
+                        w:SetPoint("TOPLEFT", P, y)
+                    end
                     y = y - w:GetHeight() - T.gap
                 end
             end
@@ -3514,7 +3612,7 @@ function lib:New(theme)
             return v
         end
         local FOLDED_H = P * 2 + 14
-        if card.SetClipsChildren then card:SetClipsChildren(true) end   -- content slides under the edge
+        card:SetClipsChildren(true)   -- content slides under the edge
         local chev = NewChevron(card, A)
         chev:SetPoint("RIGHT", card, "TOPRIGHT", -P - 2, -P - 7)
         card.chev = chev
@@ -3537,8 +3635,9 @@ function lib:New(theme)
         bar:SetScript("OnEnter", function() Paint(0.45) end)
         bar:SetScript("OnLeave", function() Paint(0) end)
 
+        -- every frame of the slide: its page places the cards under it too
         local function Relayout()
-            if card.page then card.page:Layout() else UI.RefreshAll() end
+            if card.page then card.page:Layout() else card:Layout(card:GetWidth()) end
         end
         bar:SetScript("OnClick", function()
             card.animFrom, card.animT = card:GetHeight(), 0
@@ -3714,15 +3813,18 @@ function lib:New(theme)
             return math.max(0, -y - gap)
         end
 
-        local busy
+        local busy, scrolls = false, false
         function page:Layout()
             local w, view = page:GetWidth(), page:GetHeight()
             if w <= 0 or busy then return end
             busy = true
-            -- full width first; if it does not fit, again with room for the bar
-            local h = Place(self, w)
-            local scrolls = h > view
-            if scrolls then h = Place(self, w - BarRoom()) end
+            -- as wide as last time (with or without room for the bar); again
+            -- only when that changes whether it scrolls
+            local h = Place(self, scrolls and w - BarRoom() or w)
+            if (h > view) ~= scrolls then
+                scrolls = h > view
+                h = Place(self, scrolls and w - BarRoom() or w)
+            end
             sf:SetPoint("BOTTOMRIGHT", scrolls and -BarRoom() or 0, 0)
             -- scrolled to the end, a little space under the last card
             content:SetHeight(scrolls and h + T.pad + 4 or h)
@@ -4184,29 +4286,36 @@ function lib:New(theme)
             local pts, up = s.pts or {}, s.color or T.text
             local down, lw = s.down, s.width or 2
             -- thin out: per 2 px keep the lowest and the highest point, in order
-            local px, py = {}, {}
-            local bucket, bx, lo, hi
+            local px, py, n = {}, {}, 0
+            local bucket, loX, loY, hiX, hiY
             local function Flush()
                 if not bucket then return end
-                local a, b = lo, hi
-                if a[1] > b[1] then a, b = b, a end
-                px[#px + 1], py[#py + 1] = a[1], a[2]
-                if b ~= a then px[#px + 1], py[#py + 1] = b[1], b[2] end
+                local ax, ay, bx, by = loX, loY, hiX, hiY
+                if ax > bx then ax, ay, bx, by = bx, by, ax, ay end
+                n = n + 1
+                px[n], py[n] = ax, ay
+                if ax ~= bx or ay ~= by then
+                    n = n + 1
+                    px[n], py[n] = bx, by
+                end
                 bucket = nil
             end
             local lastX
             for i = 1, #pts - 1, 2 do
-                local x, y = pts[i], pts[i + 1]
-                local gx = X(x)
+                local x = pts[i]
+                local gx, gy = X(x), Y(pts[i + 1])
                 local broken = s.gap and lastX and x - lastX > s.gap
                 local b = math.floor((gx - ox) / 2)
                 if broken or b ~= bucket then
                     Flush()
-                    if broken then px[#px + 1], py[#py + 1] = false, false end
-                    bucket, lo, hi = b, { gx, Y(y) }, { gx, Y(y) }
+                    if broken then
+                        n = n + 1
+                        px[n], py[n] = false, false
+                    end
+                    bucket, loX, loY, hiX, hiY = b, gx, gy, gx, gy
                 else
-                    if Y(y) < lo[2] then lo = { gx, Y(y) } end
-                    if Y(y) > hi[2] then hi = { gx, Y(y) } end
+                    if gy < loY then loX, loY = gx, gy end
+                    if gy > hiY then hiX, hiY = gx, gy end
                 end
                 lastX = x
             end
@@ -4365,11 +4474,14 @@ function lib:New(theme)
                 GameTooltip:Hide()
                 return
             end
-            local best, bd
-            for i = 1, #pts - 1, 2 do
-                local d = math.abs(view.X(pts[i]) - cx)
-                if not bd or d < bd then best, bd = i, d end
+            -- x grows along pts: the nearest point by halving
+            local lo, hi = 1, math.floor(#pts / 2)
+            while hi - lo > 1 do
+                local mid = math.floor((lo + hi) / 2)
+                if view.X(pts[mid * 2 - 1]) < cx then lo = mid else hi = mid end
             end
+            local a, b = lo * 2 - 1, hi * 2 - 1
+            local best = math.abs(view.X(pts[a]) - cx) <= math.abs(view.X(pts[b]) - cx) and a or b
             local x, y = pts[best], pts[best + 1]
             if r.hoverX == x and GameTooltip:IsOwned(canvas) then return end
             r.hoverX = x
@@ -4393,7 +4505,7 @@ function lib:New(theme)
             end
         end
         canvas:EnableMouse(true)
-        if canvas.SetMouseClickEnabled then canvas:SetMouseClickEnabled(false) end
+        canvas:SetMouseClickEnabled(false)
         canvas:SetScript("OnEnter", function()
             r.hoverX = nil
             canvas:SetScript("OnUpdate", Hover)
@@ -4939,11 +5051,7 @@ function lib:New(theme)
         local light = box:CreateTexture(nil, "BORDER")
         light:SetPoint("TOPLEFT", 1, -1)
         light:SetPoint("BOTTOMRIGHT", -1, 1)
-        light:SetColorTexture(1, 1, 1, 1)
-        if not (CreateColor and pcall(light.SetGradient, light, "VERTICAL",
-            CreateColor(A[1], A[2], A[3], 0.1), CreateColor(A[1], A[2], A[3], 0))) then
-            light:SetColorTexture(A[1], A[2], A[3], 0.03)
-        end
+        Gradient(light, "VERTICAL", A, 0.1, 0)
         r.box = box
         r.body = CreateFrame("Frame", nil, box)
         r.body:SetPoint("TOPLEFT", 1, -1)
@@ -4997,8 +5105,8 @@ function lib:New(theme)
         end
         d.text:SetText(text)
         d.box:SetHeight(math.max(110, d.text:GetStringHeight() + 70))
-        d.accept.text:SetText(acceptText or UI.strings.accept)
-        d.cancel.text:SetText(cancelText or UI.strings.cancel)
+        d.accept.text:SetText(acceptText or S("accept"))
+        d.cancel.text:SetText(cancelText or S("cancel"))
         d.accept:SetScript("OnClick", function()
             d:Hide()
             if onAccept then onAccept() end
@@ -5146,11 +5254,7 @@ function lib:New(theme)
         hbg:SetColorTexture(unpack(T.header))
         local glow = header:CreateTexture(nil, "BORDER")
         glow:SetAllPoints()
-        glow:SetColorTexture(1, 1, 1, 1)
-        if not (CreateColor and pcall(glow.SetGradient, glow, "HORIZONTAL",
-            CreateColor(A[1], A[2], A[3], 0.08), CreateColor(A[1], A[2], A[3], 0))) then
-            glow:SetColorTexture(A[1], A[2], A[3], 0.03)
-        end
+        Gradient(glow, "HORIZONTAL", A, 0.08, 0)
         local hline = header:CreateTexture(nil, "ARTWORK")
         hline:SetPoint("BOTTOMLEFT")
         hline:SetPoint("BOTTOMRIGHT")
@@ -5356,7 +5460,6 @@ function lib:New(theme)
         win.header = header
         win.area = area
         win.PaintNav = PaintNav
-        UI.window = UI.window or win   -- the first one (older addons read it)
         UI.windows = UI.windows or {}
         table.insert(UI.windows, win)
         return win
@@ -5380,67 +5483,6 @@ function lib:New(theme)
     -- Value formatters
     UI.pct = function(v) return ("%d%%"):format(v * 100 + 0.5) end
     UI.px = function(v) return ("%d px"):format(v) end
-
-    -- Texts the library shows on its own; replace them to translate
-    UI.strings = {
-        confirm = "Click again to confirm",
-        search = "Search...",
-        accept = "Accept",
-        cancel = "Cancel",
-        reset = "Reset",
-        none = "None",
-        pressKey = "Press a key",
-        notBound = "Not bound",
-        -- profile cards (UI.ProfileCards, UI.ShareCard)
-        thisCharacter = "This character",
-        thisCharacterSub = "Each character uses one profile. Several characters can share it.",
-        profileInUse = "Profile in use",
-        newProfile = "New profile",
-        newProfileTip = "Type a name and press Enter: a new profile with the default settings.",
-        copyAndReset = "Copy and reset",
-        copyFrom = "Copy from",
-        copy = "Copy",
-        replaceAsk = "This replaces every setting of the profile in use. Continue?",
-        resetProfile = "Reset this profile",
-        deleteProfile = "Delete profile",
-        delete = "Delete",
-        deleteAsk = "Delete the profile \"%s\"?",
-        share = "Share",
-        shareSub = "Export this profile as text, or paste one to import it.",
-        export = "Export",
-        import = "Import",
-        copied = "Copied to the box: press Ctrl+C.",
-        imported = "Profile imported.",
-        notProfile = "This is not a %s profile.",
-        damaged = "The text is damaged.",
-        profilePerSpec = "Profile per spec",
-        primarySpec = "Primary spec",
-        secondarySpec = "Secondary spec",
-        -- addon card and minimap button (UI.AddonCard, UI.MinimapButton)
-        addon = "Addon",
-        minimapButton = "Minimap button",
-        language = "Language",
-        click = "Click",
-        rightClick = "Right click",
-        openOptions = "Open the options",
-    }
-    local ENGLISH = {}
-    for k, v in pairs(UI.strings) do ENGLISH[k] = v end
-    -- an addon's own UI.strings may lack the newer keys: English then
-    local function S(key) return UI.strings[key] or ENGLISH[key] end
-
-    -- Every text the library shows goes through L: L["Cancel"] -> the
-    -- translation (an addon's locale table, falling back to the English key)
-    function UI.Translate(L)
-        UI.strings = setmetatable({}, { __index = function(_, key)
-            local en = ENGLISH[key]
-            return en and L[en]
-        end })
-    end
-
-    -- Settings as text (see lib.Serialize above lib:New)
-    UI.Serialize, UI.Deserialize = lib.Serialize, lib.Deserialize
-    UI.Encode, UI.Decode = lib.Encode, lib.Decode
 
     ---------------------------------------------------------------------------
     -- Profile cards: the same profile page in every addon.
@@ -5616,8 +5658,7 @@ function lib:New(theme)
     --   opts.version     shown beside it
     --   opts.icon        texture path
     --   opts.color       title color (default: the accent)
-    --   opts.db          LibDBIcon's saved table (minimapPos, hide, lock);
-    --                    an older "angle" key becomes minimapPos
+    --   opts.db          LibDBIcon's saved table (minimapPos, hide, lock)
     --   opts.onClick()   left click (open the options)
     --   opts.rightClick  optional { label or label(), func }
     --   opts.info()      -> optional { { label, value }, ... } lines under
@@ -5635,10 +5676,6 @@ function lib:New(theme)
         local DBI = LibStub("LibDBIcon-1.0", true)
         local LDB = LibStub("LibDataBroker-1.1", true)
         local db = opts.db
-        if db.angle then
-            db.minimapPos = db.minimapPos or db.angle
-            db.angle = nil
-        end
         local mb = { db = db }
         function mb:Refresh()
             if DBI and DBI:IsRegistered(opts.name) then DBI:Refresh(opts.name, db) end
@@ -5737,7 +5774,7 @@ function lib:New(theme)
     function UI.MediaList(kind, opts)
         opts = opts or {}
         if opts.none and not opts.noneLabel then
-            opts = { none = true, noneLabel = UI.strings.none }
+            opts = { none = true, noneLabel = S("none") }
         end
         return lib.MediaList(kind, opts)
     end

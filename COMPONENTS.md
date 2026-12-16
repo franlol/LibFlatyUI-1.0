@@ -550,8 +550,8 @@ export, `set(t)` puts an imported table in place (return `false, message` to
 refuse it). The text is read before the question shows: a wrong or damaged
 text never asks.
 
-**Settings as text**: `UI.Serialize(value)` / `UI.Deserialize(text)` and
-`UI.Encode(tag, value)` / `UI.Decode(tag, text)`. The reader is a parser,
+**Settings as text**: `lib.Serialize(value)` / `lib.Deserialize(text)` and
+`lib.Encode(tag, value)` / `lib.Decode(tag, text)` (`lib` is `LibStub("LibFlatyUI-1.0")`). The reader is a parser,
 not `loadstring`: it reads tables, strings, numbers, true, false and nil
 only, so a pasted text can't run code. `Decode` returns the value, or nil
 and `"other"` (another tag) or `"damaged"`.
