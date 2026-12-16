@@ -73,6 +73,30 @@ local function Gradient(tex, orientation, c, a1, a2)
     tex:SetGradient(orientation, CreateColor(c[1], c[2], c[3], a1), CreateColor(c[1], c[2], c[3], a2))
 end
 
+-- A value that moves to goal at a steady pace on frame's OnUpdate (time:
+-- seconds for a 0 to 1 run), calling draw(value) on every frame.
+-- Animate(frame, goal, time, draw, from): from where it is (from: there).
+-- Jump(frame, value, draw): straight to value, stopping any run.
+-- frame.animGoal is where it goes (or is).
+local function AnimStep(self, elapsed)
+    local v, goal = self.animValue, self.animGoal
+    local d = elapsed / self.animTime
+    v = goal > v and math.min(goal, v + d) or math.max(goal, v - d)
+    self.animValue = v
+    self.animDraw(v)
+    if v == goal then self:SetScript("OnUpdate", nil) end
+end
+local function Animate(frame, goal, time, draw, from)
+    frame.animGoal, frame.animTime, frame.animDraw = goal, time, draw
+    frame.animValue = from or frame.animValue or goal
+    frame:SetScript("OnUpdate", AnimStep)
+end
+local function Jump(frame, value, draw)
+    frame:SetScript("OnUpdate", nil)
+    frame.animValue, frame.animGoal = value, value
+    draw(value)
+end
+
 -------------------------------------------------------------------------------
 -- Theme
 -------------------------------------------------------------------------------
@@ -126,3 +150,4 @@ end
 -- for the other files of the lib
 I.MAJOR, I.FLAT = MAJOR, FLAT
 I.SetTextureOrAtlas, I.Gradient = SetTextureOrAtlas, Gradient
+I.Animate, I.Jump = Animate, Jump

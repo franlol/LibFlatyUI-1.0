@@ -4,6 +4,7 @@
 local lib = LibStub("LibFlatyUI-1.0")
 if not lib.loading then return end
 local I = lib.internal
+local Animate, Jump = I.Animate, I.Jump
 local NewTick = I.NewTick
 
 lib.parts[#lib.parts + 1] = function(UI, P)
@@ -174,18 +175,6 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     -- that change often call row.Refresh() alone, not UI.RefreshAll().
     ---------------------------------------------------------------------------
     local STAT_FLASH = 0.8
-    local function StatStep(t, elapsed)
-        t.flash = t.flash - elapsed / STAT_FLASH
-        local b = t.base
-        if t.flash <= 0 then
-            t.flash = nil
-            t.value:SetTextColor(b[1], b[2], b[3])
-            t:SetScript("OnUpdate", nil)
-            return
-        end
-        local k = t.flash
-        t.value:SetTextColor(b[1] + (A[1] - b[1]) * k, b[2] + (A[2] - b[2]) * k, b[3] + (A[3] - b[3]) * k)
-    end
 
     function UI.Stats(parent, list, opts)
         local r = Row(parent, 44, opts)
@@ -207,6 +196,11 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             t.value:SetJustifyH("LEFT")
             t.value:SetWordWrap(false)
             t.def = def
+            -- k: 1 lit in the accent, 0 back to its color
+            t.paint = function(k)
+                local b = t.base
+                t.value:SetTextColor(b[1] + (A[1] - b[1]) * k, b[2] + (A[2] - b[2]) * k, b[3] + (A[3] - b[3]) * k)
+            end
             r.tiles[i] = t
         end
         r.OnWidth = function(w)
@@ -225,12 +219,11 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 if type(c) == "function" then c = c() end
                 t.base = c or T.text
                 if t.text ~= nil and text ~= t.text and t:IsVisible() then
-                    t.flash = 1
-                    t:SetScript("OnUpdate", StatStep)
+                    Animate(t, 0, STAT_FLASH, t.paint, 1)
                 end
                 t.text = text
                 t.value:SetText(text)
-                if not t.flash then t.value:SetTextColor(t.base[1], t.base[2], t.base[3]) end
+                if (t.animValue or 0) == 0 then t.paint(0) end
             end
         end
         return Register(r)

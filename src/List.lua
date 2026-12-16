@@ -4,6 +4,7 @@
 local lib = LibStub("LibFlatyUI-1.0")
 if not lib.loading then return end
 local I = lib.internal
+local Animate, Jump = I.Animate, I.Jump
 local FLAT = I.FLAT
 local Gradient = I.Gradient
 local NewChevron = I.NewChevron
@@ -504,6 +505,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 line.flashTex:SetAllPoints()
                 line.flashTex:SetColorTexture(A[1], A[2], A[3], 1)
                 line.flashTex:SetAlpha(0)
+                line.flashPaint = function(k) line.flashTex:SetAlpha(0.35 * k) end
             end
             if ACT then
                 line.act = UI.Button(line, "", ACT_W, math.min(22, h - 4), function(self)
@@ -717,22 +719,13 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             if line.leadBorder then line.leadBorder:Hide() end
             if line.act then line.act:Hide() end
             if line.light then line.light:Hide() line.frame:Hide() end
-            if line.flashTex then line.flashTex:SetAlpha(0) line:SetScript("OnUpdate", nil) end
+            if line.flashTex then Jump(line, 0, line.flashPaint) end
             Fit(line, PaintCheck(line, item, HEADER_X), item.count, nil, false)
             if line.remove then line.remove:Hide() end
         end
 
         -- the row lights up and fades out once
         local FLASH_TIME = 1.5
-        local function FlashStep(line, elapsed)
-            line.flashLeft = line.flashLeft - elapsed
-            if line.flashLeft <= 0 then
-                line.flashTex:SetAlpha(0)
-                line:SetScript("OnUpdate", nil)
-            else
-                line.flashTex:SetAlpha(0.35 * line.flashLeft / FLASH_TIME)
-            end
-        end
 
         -- a row; with opts.richHeaders also a group header (chevron in front)
         local function PaintItem(line, item, i)
@@ -888,13 +881,11 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             if line.flashTex then
                 if line.flashItem ~= item then
                     line.flashItem = item
-                    line.flashTex:SetAlpha(0)
-                    line:SetScript("OnUpdate", nil)
+                    Jump(line, 0, line.flashPaint)
                 end
                 if not seen[item] and opts.flash(item) then
                     seen[item] = true
-                    line.flashLeft = FLASH_TIME
-                    line:SetScript("OnUpdate", FlashStep)
+                    Animate(line, 0, FLASH_TIME, line.flashPaint, 1)
                 end
             end
             if opts.decorate then opts.decorate(line, item, i) end

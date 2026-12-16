@@ -4,6 +4,7 @@
 local lib = LibStub("LibFlatyUI-1.0")
 if not lib.loading then return end
 local I = lib.internal
+local Animate, Jump = I.Animate, I.Jump
 
 -------------------------------------------------------------------------------
 -- Flat marks drawn from rotated bars (no image files, sharp at any scale)
@@ -63,34 +64,19 @@ local function NewChevron(parent, color)
         Put(a, 0, 2, -45)
         Put(b, 0, -2, 45)
     end
-    local function Step(self, elapsed)
-        local d = elapsed / TURN
-        if self.goal > self.p then self.p = math.min(self.goal, self.p + d)
-        else self.p = math.max(self.goal, self.p - d) end
-        Draw(self.p)
-        if self.p == self.goal then self:SetScript("OnUpdate", nil) end
-    end
     -- the first call, and any call while hidden, jumps straight to the state
     function f:SetOpen(open, animate)
         local goal = open and 1 or 0
-        if self.goal == goal then return end
-        local first = self.goal == nil
-        self.goal = goal
-        if first or not animate or not self:IsVisible() then
-            self.p = goal
-            self:SetScript("OnUpdate", nil)
-            Draw(goal)
-            return
+        if self.animGoal == goal then return end
+        if self.animGoal == nil or not animate or not self:IsVisible() then
+            Jump(self, goal, Draw)
+        else
+            Animate(self, goal, TURN, Draw)
         end
-        self:SetScript("OnUpdate", Step)
     end
     -- hidden mid-turn (a reused list row): finish, or it stays crooked
     f:SetScript("OnHide", function(self)
-        if self.goal and self.p ~= self.goal then
-            self.p = self.goal
-            self:SetScript("OnUpdate", nil)
-            Draw(self.goal)
-        end
+        if self.animGoal and self.animValue ~= self.animGoal then Jump(self, self.animGoal, Draw) end
     end)
     f:SetColor(color[1], color[2], color[3])
     return f

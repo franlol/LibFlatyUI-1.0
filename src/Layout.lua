@@ -4,6 +4,7 @@
 local lib = LibStub("LibFlatyUI-1.0")
 if not lib.loading then return end
 local I = lib.internal
+local Animate, Jump = I.Animate, I.Jump
 local NewChevron = I.NewChevron
 
 lib.parts[#lib.parts + 1] = function(UI, P)
@@ -181,17 +182,14 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         local function Relayout()
             if card.page then card.page:Layout() else card:Layout(card:GetWidth()) end
         end
+        local function Slide(t)
+            if t == 1 then card.animFrom = nil end
+            Relayout()
+        end
         bar:SetScript("OnClick", function()
-            card.animFrom, card.animT = card:GetHeight(), 0
+            card.animFrom = card:GetHeight()
             store[key] = not Folded()
-            card:SetScript("OnUpdate", function(self, elapsed)
-                self.animT = self.animT + elapsed
-                if self.animT >= FOLD_TIME then
-                    self.animFrom = nil
-                    self:SetScript("OnUpdate", nil)
-                end
-                Relayout()
-            end)
+            Animate(card, 1, FOLD_TIME, Slide, 0)
             Relayout()
         end)
 
@@ -214,7 +212,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 target = FOLDED_H
             end
             if moving then
-                local t = math.min(1, self.animT / FOLD_TIME)
+                local t = self.animValue
                 t = 1 - (1 - t) * (1 - t)   -- ease out
                 self:SetHeight(self.animFrom + (target - self.animFrom) * t)
             else

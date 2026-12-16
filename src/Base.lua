@@ -132,6 +132,19 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     end
     UI.Row = Row
 
+    -- A row with its label above the control. height: the control's.
+    -- Returns the row and the y of the control (under the label).
+    local LABEL_H = 16
+    local function LabeledRow(parent, label, height, opts)
+        local top = label and LABEL_H or 0
+        local r = Row(parent, top + height, opts)
+        if label then
+            r.label = UI.Text(r, label)
+            r.label:SetPoint("TOPLEFT")
+        end
+        return r, -top
+    end
+
     -- Grey and unclickable, without changing the layout
     function UI.SetEnabled(w, on)
         w:SetAlpha(on and 1 or 0.35)
@@ -150,4 +163,5 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     P.Changed = Changed
     P.Hover = Hover
     P.Row = Row
+    P.LabeledRow = LabeledRow
 end

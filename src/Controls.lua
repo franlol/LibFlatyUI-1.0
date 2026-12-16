@@ -4,6 +4,7 @@
 local lib = LibStub("LibFlatyUI-1.0")
 if not lib.loading then return end
 local I = lib.internal
+local Animate, Jump = I.Animate, I.Jump
 local NewTick = I.NewTick
 local SetTextureOrAtlas = I.SetTextureOrAtlas
 
@@ -14,23 +15,11 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     local Hover = P.Hover
     local Register = P.Register
     local Row = P.Row
+    local LabeledRow = P.LabeledRow
 
     ---------------------------------------------------------------------------
     -- Check box (small square with a brand-color tick; the tick fades in/out)
     ---------------------------------------------------------------------------
-    local function FadeTo(region, target, duration)
-        region.fadeTarget = target
-        local holder = region.fadeHolder
-        if not holder:IsVisible() then region:SetAlpha(target) return end
-        holder:SetScript("OnUpdate", function(self, elapsed)
-            local a = region:GetAlpha()
-            local step = elapsed / duration
-            a = a < target and math.min(target, a + step) or math.max(target, a - step)
-            region:SetAlpha(a)
-            if a == target then self:SetScript("OnUpdate", nil) end
-        end)
-    end
-
     function UI.Check(parent, label, get, set, opts)
         opts = opts or {}
         opts.label = label
@@ -41,7 +30,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         c.borderColor = T.border
         UI.Backdrop(c, T.field)
         c.mark = NewTick(c, A)
-        c.mark.fadeHolder = c
+        local function Tick(a) c.mark:SetAlpha(a) end
         r.label = UI.Text(r, label)
         r.label:SetPoint("LEFT", c, "RIGHT", 6, 0)
         r.label:SetPoint("RIGHT")
@@ -50,12 +39,8 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         r.OnWidth = function(w) c:SetHitRectInsets(0, -(w - 14), -2, -2) end
         r.Refresh = function(_, animate)
             local target = get() and 1 or 0
-            if animate then FadeTo(c.mark, target, 0.12)
-            elseif c.mark.fadeTarget ~= target or not c:GetScript("OnUpdate") then
-                c:SetScript("OnUpdate", nil)
-                c.mark.fadeTarget = target
-                c.mark:SetAlpha(target)
-            end
+            if animate and c:IsVisible() then Animate(c, target, 0.12, Tick)
+            elseif c.animGoal ~= target then Jump(c, target, Tick) end
         end
         c:SetScript("OnClick", function()
             set(not get())
@@ -99,22 +84,13 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             sw.knob:SetColorTexture(Mix(T.muted[1], 1, t), Mix(T.muted[2], 1, t), Mix(T.muted[3], 1, t), 1)
             sw:SetBackdropColor(Mix(T.field[1], A[1] * 0.7, t), Mix(T.field[2], A[2] * 0.7, t), Mix(T.field[3], A[3] * 0.7, t), 1)
         end
-        local function Animate(self, elapsed)
-            local step = elapsed / 0.15
-            self.pos = self.pos < self.target and math.min(self.target, self.pos + step) or math.max(self.target, self.pos - step)
-            Paint(self.pos)
-            if self.pos == self.target then self:SetScript("OnUpdate", nil) end
-        end
         r.Refresh = function(_, animate)
             local target = get() and 1 or 0
-            if sw.target == target and sw:GetScript("OnUpdate") then return end
-            sw.target = target
-            if animate and sw.pos and sw:IsVisible() then
-                sw:SetScript("OnUpdate", Animate)
+            if sw.animGoal == target then return end
+            if animate and sw.animGoal ~= nil and sw:IsVisible() then
+                Animate(sw, target, 0.15, Paint)
             else
-                sw:SetScript("OnUpdate", nil)
-                sw.pos = target
-                Paint(target)
+                Jump(sw, target, Paint)
             end
         end
         sw:SetScript("OnClick", function()
@@ -135,13 +111,8 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         opts = opts or {}
         opts.label = label
         local columns = opts.columns or 2
-        local top = label and 16 or 0
         local rows = math.ceil(#options / columns)
-        local r = Row(parent, top + rows * (T.rowHeight + 2), opts)
-        if label then
-            r.label = UI.Text(r, label)
-            r.label:SetPoint("TOPLEFT")
-        end
+        local r, y = LabeledRow(parent, label, rows * (T.rowHeight + 2), opts)
         r.items = {}
         for i, o in ipairs(options) do
             local value = o[1]
@@ -154,7 +125,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 local col = (i - 1) % columns
                 local row = math.floor((i - 1) / columns)
                 item:ClearAllPoints()
-                item:SetPoint("TOPLEFT", col * cw, -top - row * (T.rowHeight + 2))
+                item:SetPoint("TOPLEFT", col * cw, y - row * (T.rowHeight + 2))
                 item:SetWidth(cw - 6)
                 item.OnWidth(cw - 6)
             end
@@ -256,12 +227,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     function UI.Segmented(parent, label, options, get, set, opts)
         opts = opts or {}
         opts.label = label
-        local top = label and -16 or 0
-        local r = Row(parent, (label and 16 or 0) + 20, opts)
-        if label then
-            r.label = UI.Text(r, label)
-            r.label:SetPoint("TOPLEFT")
-        end
+        local r, top = LabeledRow(parent, label, 20, opts)
         r.buttons = {}
         for i, o in ipairs(options) do
             local b = UI.Button(r, o[2], 50, 20, function()
@@ -320,12 +286,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         local tw = opts.width or opts.size or 40
         local th = opts.height or opts.size or 40
         local draw = opts.draw
-        local top = label and -16 or 0
-        local r = Row(parent, (label and 16 or 0) + th + 18, opts)
-        if label then
-            r.label = UI.Text(r, label)
-            r.label:SetPoint("TOPLEFT")
-        end
+        local r, top = LabeledRow(parent, label, th + 18, opts)
         r.tiles = {}
         local width = 200
 

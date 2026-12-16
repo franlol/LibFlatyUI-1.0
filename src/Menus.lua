@@ -23,7 +23,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     local A = UI.theme.accent
     local Changed = P.Changed
     local Register = P.Register
-    local Row = P.Row
+    local LabeledRow = P.LabeledRow
 
     ---------------------------------------------------------------------------
     -- Scroll bar: draggable, with a brand-color thumb.
@@ -272,15 +272,10 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     function UI.Dropdown(parent, label, options, get, set, opts)
         opts = opts or {}
         opts.label = label
-        local yOff = label and -14 or 0
-        local r = Row(parent, (label and 14 or 0) + 20, opts)
-        if label then
-            r.label = UI.Text(r, label)
-            r.label:SetPoint("TOPLEFT")
-        end
+        local r, top = LabeledRow(parent, label, 20, opts)
         local b = UI.Button(r, "", 150, 20)
-        b:SetPoint("TOPLEFT", 0, yOff)
-        b:SetPoint("TOPRIGHT", 0, yOff)
+        b:SetPoint("TOPLEFT", 0, top)
+        b:SetPoint("TOPRIGHT", 0, top)
         b.text:ClearAllPoints()
         b.text:SetPoint("LEFT", 6, 0)
         b.text:SetPoint("RIGHT", -16, 0)

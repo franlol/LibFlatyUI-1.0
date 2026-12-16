@@ -11,6 +11,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     local Hover = P.Hover
     local Register = P.Register
     local Row = P.Row
+    local LabeledRow = P.LabeledRow
     local S = P.S
     local TwoStep = P.TwoStep
 
@@ -151,12 +152,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     function UI.Input(parent, label, get, set, opts)
         opts = opts or {}
         opts.label = label
-        local top = label and -14 or 0
-        local r = Row(parent, (label and 14 or 0) + 20, opts)
-        if label then
-            r.label = UI.Text(r, label)
-            r.label:SetPoint("TOPLEFT")
-        end
+        local r, top = LabeledRow(parent, label, 20, opts)
         local e = UI.EditBox(r, 150)
         e:SetPoint("TOPLEFT", 0, top)
         e:SetPoint("TOPRIGHT", 0, top)
@@ -198,12 +194,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     function UI.KeyBind(parent, label, get, set, opts)
         opts = opts or {}
         opts.label = label
-        local top = label and -14 or 0
-        local r = Row(parent, (label and 14 or 0) + 20, opts)
-        if label then
-            r.label = UI.Text(r, label)
-            r.label:SetPoint("TOPLEFT")
-        end
+        local r, top = LabeledRow(parent, label, 20, opts)
         local b = UI.Button(r, "", 150, 20)
         b:SetPoint("TOPLEFT", 0, top)
         b:SetPoint("TOPRIGHT", 0, top)
