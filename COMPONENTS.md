@@ -485,6 +485,9 @@ navWidth, logo, status = false }`. With `name`, Escape closes it.
   setup.
 - `win:Select(key)`, `win:Toggle()`, `win:SetSubtitle(text)`,
   `win:SetStatus(text)`.
+- `UI.Rebuild(win, build)`: the window again after a language change, on the
+  same page and in the same place. `build()` makes and returns the new one;
+  the old window's controls are forgotten. No /reload needed.
 - `win:Dock(frame, side, gap)`: the window sits against another frame
   (`"RIGHT"` by default, 2 px gap), as tall as it, and can't be dragged.
   Showing and hiding it is up to the addon (the frame's events).
@@ -539,7 +542,8 @@ lines, then what each click does. Returns `:IsShown()`, `:SetShown(on)`,
 
 **`UI.AddonCard(page, col, opts)`**: the "Addon" card of the General page:
 `minimap` (the `MinimapButton` object) gives a "Minimap button" check,
-`language = { get, set }` an English / Español choice, `rows(card)` more rows.
+`language = { get, set }` an English / Español choice (in `set`, change the
+language and call `UI.Rebuild`), `rows(card)` more rows.
 
 ### Helpers
 

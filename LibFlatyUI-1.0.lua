@@ -38,7 +38,7 @@
 -------------------------------------------------------------------------------
 
 local LOADER = ...   -- the addon whose TOC loads this file (for the media path)
-local MAJOR, MINOR = "LibFlatyUI-1.0", 37
+local MAJOR, MINOR = "LibFlatyUI-1.0", 38
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then return end
 
@@ -5430,6 +5430,47 @@ function lib:New(theme)
         end
         if opts.rows then opts.rows(card) end
         return card
+    end
+
+    ---------------------------------------------------------------------------
+    -- UI.Rebuild(win, build): the window again, after a language change.
+    -- On the next frame (the click that asked for it ends first) the old
+    -- window hides and its controls are forgotten (they would keep
+    -- refreshing); build() makes and returns the new one, which opens on the
+    -- same page, in the same place.
+    ---------------------------------------------------------------------------
+    local function Inside(frame, root)
+        while frame do
+            if frame == root then return true end
+            frame = frame.GetParent and frame:GetParent()
+        end
+        return false
+    end
+    local function Forget(list, root)
+        for i = #list, 1, -1 do
+            if Inside(list[i], root) then table.remove(list, i) end
+        end
+    end
+
+    function UI.Rebuild(old, build)
+        C_Timer.After(0, function()
+            local page, shown = old.current, old:IsShown()
+            local point, rel, relPoint, x, y = old:GetPoint(1)
+            UI.CloseMenu()
+            old:Hide()
+            Forget(UI.widgets, old)
+            Forget(UI.pages, old)
+            Forget(UI.inputs, old)
+            Forget(UI.windows or {}, old)
+            local win = build()
+            if point then
+                win:ClearAllPoints()
+                win:SetPoint(point, rel, relPoint, x, y)
+            end
+            if page then win:Select(page) end
+            win:SetShown(shown)
+            UI.RefreshAll()
+        end)
     end
 
     -- Media and shapes (see the Media section above lib:New)
