@@ -140,7 +140,7 @@ Rows take an `opts` table with:
 |---|---|
 | `showIf()` | false: the row is hidden and the card closes the gap |
 | `enableIf()` | false: the row is greyed out and ignores clicks |
-| `tip` | tooltip text when hovering the row (title = the label) |
+| `tip` | tooltip text when hovering the row or its controls, also when greyed (title = the label) |
 | `sub = true` | a sub-option: sits close under the row before it |
 
 Pass a new `opts` table to each control: constructors write into it.

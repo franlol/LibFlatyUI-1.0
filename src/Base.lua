@@ -70,8 +70,17 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     -- Controls read their values when they show, and on UI.RefreshAll()
     -- while shown. A hidden control (a hidden card, a closed page) never
     -- reads, so its getters only run when what they read exists.
+    -- a row's tooltip also shows over its controls
+    local function PassHover(f)
+        for _, c in ipairs({ f:GetChildren() }) do
+            c:SetPropagateMouseMotion(true)
+            PassHover(c)
+        end
+    end
+
     local function Register(w)
         table.insert(UI.widgets, w)
+        if w.hasTip then PassHover(w) end
         w:HookScript("OnShow", function(self)
             if self.Refresh then self.Refresh(self) end
         end)
@@ -127,6 +136,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             r:EnableMouse(true)
             r:SetMouseClickEnabled(false)
             UI.Tip(r, opts.label, opts.tip)
+            r.hasTip = true
         end
         return r
     end
@@ -153,6 +163,8 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             w.blocker = CreateFrame("Frame", nil, w)
             w.blocker:SetAllPoints()
             w.blocker:EnableMouse(true)
+            -- a greyed row still says what it is for
+            w.blocker:SetPropagateMouseMotion(true)
         end
         w.blocker:SetFrameLevel(w:GetFrameLevel() + 30)
         w.blocker:SetShown(not on)
