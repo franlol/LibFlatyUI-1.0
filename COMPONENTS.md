@@ -142,6 +142,7 @@ Rows take an `opts` table with:
 | `enableIf()` | false: the row is greyed out and ignores clicks |
 | `tip` | tooltip text when hovering the row or its controls, also when greyed (title = the label) |
 | `sub = true` | a sub-option: sits close under the row before it |
+| `hover` | any value: `UI.OnHover(value)` runs while the mouse is over the row or its controls (also greyed), `UI.OnHover(nil)` when it leaves. For a `Stage` that points at what the row changes |
 
 Pass a new `opts` table to each control: constructors write into it.
 
@@ -461,8 +462,9 @@ a live sample of what the settings change (a tooltip, a bar). Build the
 sample in `stage.body` and update it in `opts.refresh(body)`, which runs on
 every refresh while the stage is visible. `opts.tabs = { { key, label } }` +
 `opts.onTab(key)` add tabs on top to switch samples (`stage.tabs`).
-`opts.height` (200) sets its height in a card. To keep it beside every page,
-put it in `win:AddSide`:
+`opts.height` (200) sets its height in a card. To point at the part of the
+sample a row changes, give rows `hover = key` and set `UI.OnHover(key)`. To
+keep it beside every page, put it in `win:AddSide`:
 
 ```lua
 local side = win:AddSide(260)
