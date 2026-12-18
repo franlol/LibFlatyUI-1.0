@@ -11,6 +11,8 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     local T = UI.theme
     local A = UI.theme.accent
     local Register = P.Register
+    local PassHover = P.PassHover
+    local shared = P   -- P.hoverCard: the card the mouse is in
 
     ---------------------------------------------------------------------------
     -- Card: box with a brand-color title and a line under it; its rows are
@@ -23,6 +25,11 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     --                     true while folded; pass a saved table to keep it
     --                     after /reload; key defaults to the title)
     --   opts.folded = true    starts folded (until store says otherwise)
+    --   opts.hover        any value: UI.OnHover(value) runs when the mouse
+    --                     comes into the card, UI.OnHover(nil) when it
+    --                     leaves it (moving between its rows changes
+    --                     nothing). For a preview that points at what the
+    --                     card changes.
     ---------------------------------------------------------------------------
     local FOLD_TIME = 0.15
 
@@ -43,9 +50,34 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             card.subtitle:SetWordWrap(true)
         end
 
+        -- the card's hover: its rows and controls pass the mouse on to it
+        local function Hover(on)
+            if on and shared.hoverCard ~= card then
+                shared.hoverCard = card
+                if UI.OnHover then UI.OnHover(opts.hover) end
+            elseif not on and shared.hoverCard == card then
+                shared.hoverCard = nil
+                if UI.OnHover then UI.OnHover(nil) end
+            end
+        end
+        local function PassOn(w)
+            if opts.hover == nil then return end
+            w:SetPropagateMouseMotion(true)
+            PassHover(w)
+        end
+        if opts.hover ~= nil then
+            card:EnableMouse(true)
+            card:SetMouseClickEnabled(false)
+            card:SetScript("OnEnter", function() Hover(true) end)
+            -- into one of its rows is not out of the card
+            card:SetScript("OnLeave", function(self) if not self:IsMouseOver() then Hover(false) end end)
+            card:HookScript("OnHide", function() Hover(false) end)
+        end
+
         function card:Add(w)
             w:SetParent(self)
             table.insert(self.rows, w)
+            PassOn(w)
             return w
         end
 

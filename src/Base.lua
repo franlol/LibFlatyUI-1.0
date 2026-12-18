@@ -80,7 +80,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
 
     local function Register(w)
         table.insert(UI.widgets, w)
-        if w.hasTip or w.hover ~= nil then PassHover(w) end
+        if w.hasTip then PassHover(w) end
         w:HookScript("OnShow", function(self)
             if self.Refresh then self.Refresh(self) end
         end)
@@ -126,31 +126,17 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         else f:SetBackdropBorderColor(unpack(f.borderColor or T.border)) end
     end
 
-    -- Base frame of every control.
-    -- opts.hover: any value; while the mouse is over the row or its
-    -- controls (also greyed), UI.OnHover(value) runs, and UI.OnHover(nil)
-    -- when it leaves. For a preview that points at what the row changes.
+    -- Base frame of every control
     local function Row(parent, height, opts)
         local r = CreateFrame("Frame", nil, parent)
         r:SetSize(200, height)
         opts = opts or {}
         r.showIf, r.enableIf, r.sub = opts.showIf, opts.enableIf, opts.sub
-        if opts.tip or opts.hover ~= nil then
+        if opts.tip then
             r:EnableMouse(true)
             r:SetMouseClickEnabled(false)
-        end
-        if opts.tip then
             UI.Tip(r, opts.label, opts.tip)
             r.hasTip = true
-        end
-        if opts.hover ~= nil then
-            r.hover = opts.hover
-            r:HookScript("OnEnter", function(self)
-                if UI.OnHover then UI.OnHover(self.hover) end
-            end)
-            r:HookScript("OnLeave", function()
-                if UI.OnHover then UI.OnHover(nil) end
-            end)
         end
         return r
     end
@@ -185,6 +171,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     end
 
     P.S = S
+    P.PassHover = PassHover
     P.Register = Register
     P.Changed = Changed
     P.Hover = Hover
