@@ -119,15 +119,19 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         end
     end
 
-    -- both skip the work when nothing changed (dropdowns refresh often)
+    -- both skip the work when nothing changed (dropdowns refresh often).
+    -- The default font is set back with SetFont: SetFontObject does nothing
+    -- when the string already has that font object, so it would keep the
+    -- last option's font.
+    local function DefaultFont(fs)
+        local fo = type(T.labelFont) == "string" and _G[T.labelFont] or T.labelFont
+        local file, size, flags = fo:GetFont()
+        fs:SetFont(file, size, flags or "")
+    end
     local function ApplyFont(fs, font)
         if fs.flatyFont == (font or false) then return end
         fs.flatyFont = font or false
-        if font then
-            if not fs:SetFont(font, 12, "") then fs:SetFontObject(T.labelFont) end
-        else
-            fs:SetFontObject(T.labelFont)
-        end
+        if not font or not fs:SetFont(font, 12, "") then DefaultFont(fs) end
     end
 
     local function ApplyTexture(frame, tex)
