@@ -1,5 +1,5 @@
 -------------------------------------------------------------------------------
--- LibFlatyUI-1.0: Check, switch, check group, slider, segmented, tiles
+-- LibFlatyUI-1.0: Check, switch, check group, slider, segmented, tiles, anchor
 -------------------------------------------------------------------------------
 local lib = LibStub("LibFlatyUI-1.0")
 if not lib.loading then return end
@@ -375,6 +375,71 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 r.tiles[i].name:Hide()
             end
             Place()
+        end
+        return Register(r)
+    end
+
+    ---------------------------------------------------------------------------
+    -- Anchor: where one thing sits on another, picked on a small drawing of
+    -- the other one. The 9 cells inside the drawing put the thing inside it
+    -- (its point on the same point: TOPLEFT on TOPLEFT); the 16 cells around
+    -- it put the thing outside, against that side or corner (BOTTOMLEFT on
+    -- TOPLEFT: above, left edges in line).
+    -- get() -> point, relativePoint; set(point, relativePoint)
+    ---------------------------------------------------------------------------
+    local BOX_W, BOX_H, CELL, GAP = 96, 30, 10, 4
+    -- by column and row, -1 (outside, before) to 3 (outside, after):
+    -- { point part, relative point part, x or y of the cell in the box }
+    local COLS = {
+        [-1] = { "RIGHT", "LEFT", -(CELL + GAP) }, [0] = { "LEFT", "LEFT", 3 },
+        [1] = { "", "", (BOX_W - CELL) / 2 }, [2] = { "RIGHT", "RIGHT", BOX_W - CELL - 3 },
+        [3] = { "LEFT", "RIGHT", BOX_W + GAP },
+    }
+    local ROWS = {
+        [-1] = { "BOTTOM", "TOP", -(CELL + GAP) }, [0] = { "TOP", "TOP", 3 },
+        [1] = { "", "", (BOX_H - CELL) / 2 }, [2] = { "BOTTOM", "BOTTOM", BOX_H - CELL - 3 },
+        [3] = { "TOP", "BOTTOM", BOX_H + GAP },
+    }
+    local function Point(v, h) return (v .. h ~= "") and v .. h or "CENTER" end
+
+    function UI.Anchor(parent, label, get, set, opts)
+        opts = opts or {}
+        opts.label = label
+        local edge = CELL + GAP
+        local r, top = LabeledRow(parent, label, BOX_H + edge * 2, opts)
+        local box = CreateFrame("Frame", nil, r, "BackdropTemplate")
+        box:SetSize(BOX_W, BOX_H)
+        box:SetPoint("TOPLEFT", edge, top - edge)
+        UI.Backdrop(box, T.button, T.border)
+        r.cells = {}
+        for row = -1, 3 do
+            for col = -1, 3 do
+                local c = CreateFrame("Button", nil, r, "BackdropTemplate")
+                c:SetSize(CELL, CELL)
+                c:SetPoint("TOPLEFT", box, "TOPLEFT", COLS[col][3], -ROWS[row][3])
+                c:SetFrameLevel(box:GetFrameLevel() + 1)
+                c.point = Point(ROWS[row][1], COLS[col][1])
+                c.rel = Point(ROWS[row][2], COLS[col][2])
+                UI.Backdrop(c, T.field, T.border)
+                c:SetScript("OnClick", function(self)
+                    set(self.point, self.rel)
+                    r.Refresh()
+                    Changed()
+                end)
+                c:SetScript("OnEnter", function(self) Hover(self, true) end)
+                c:SetScript("OnLeave", function(self) Hover(self, false) end)
+                r.cells[#r.cells + 1] = c
+            end
+        end
+        r.Refresh = function()
+            local point, rel = get()
+            for _, c in ipairs(r.cells) do
+                local on = c.point == point and c.rel == rel
+                c.borderColor = on and { A[1], A[2], A[3], 1 } or T.border
+                c:SetBackdropBorderColor(unpack(c.borderColor))
+                if on then c:SetBackdropColor(A[1], A[2], A[3], 1)
+                else c:SetBackdropColor(unpack(T.field)) end
+            end
         end
         return Register(r)
     end

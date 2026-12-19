@@ -63,6 +63,7 @@ win:Select("general")
 | A live sample of what the settings change | `Stage` (in a card, or in `win:AddSide`) | a screenshot texture |
 | A guided setup in a few steps (first run) | `Steps` + `Buttons` (Back / Next) | `Tabs` |
 | Placing something on the screen | `Mover` | X / Y sliders alone |
+| Where one thing sits on another (a part around a bar) | `Anchor` + X / Y `Slider`s | two dropdowns of point names |
 | A color | `Swatch` | |
 | A key the addon reacts to (buy, toggle) | `KeyBind` | an `Input` the user types a key name in |
 | The profile page (use, new, copy, reset, delete, export, import) | `ProfileCards` | your own cards |
@@ -247,6 +248,18 @@ returns it (re-read on every open and refresh). With `font`, the choice is
 drawn in that font; with `texture` (path or atlas), a sample shows behind it.
 Over 14 choices it scrolls and opens on the current value. A value not in the
 list shows its file name.
+
+**`UI.Anchor(parent, label, get, set, opts)`**: where one thing sits on
+another, picked on a small drawing of the other one. The 9 cells inside the
+drawing put it inside (its point on the same point: `TOPLEFT` on `TOPLEFT`);
+the 16 around it put it outside, against that side or corner (`BOTTOMLEFT` on
+`TOPLEFT`: above, left edges in line). `get()` returns `point, relativePoint`;
+`set(point, relativePoint)`. Pair it with X / Y `Slider`s for the offset.
+
+```lua
+card:Add(UI.Anchor(card, "Place", function() return s.point, s.rel end,
+    function(point, rel) s.point, s.rel = point, rel end))
+```
 
 **`UI.Swatch(parent, label, getColor, onChange, opts)`**: color box that opens
 the color picker. `getColor()` returns a `{ r, g, b, a }` table that the picker
