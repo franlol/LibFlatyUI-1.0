@@ -129,7 +129,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
 
     ---------------------------------------------------------------------------
     -- Icon button: a small square button with a drawn glyph ("plus",
-    -- "minus", "close", "more", "up", "down", "left", "right") or any
+    -- "minus", "close", "more", "up", "down", "left", "right", "play") or any
     -- texture (file path or atlas name) for the rest.
     --   size        default 16 (20 fits next to 20 px controls)
     --   opts.tip    tooltip text

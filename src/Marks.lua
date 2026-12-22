@@ -83,10 +83,12 @@ local function NewChevron(parent, color)
 end
 
 -- Small flat glyph for icon buttons, drawn from bars like the tick:
--- "plus", "minus", "close", "more", "up", "down", "left", "right".
+-- "plus", "minus", "close", "more", "up", "down", "left", "right", and
+-- "play" (a solid triangle).
 -- g = size of the glyph box. f:SetColor(r, g, b)
 local GLYPHS = { plus = true, minus = true, close = true, more = true,
-    up = true, down = true, left = true, right = true }
+    up = true, down = true, left = true, right = true, play = true }
+local NewTriangle   -- below
 local function NewGlyph(parent, kind, g)
     local f = CreateFrame("Frame", nil, parent)
     f:SetSize(g, g)
@@ -111,6 +113,11 @@ local function NewGlyph(parent, kind, g)
     elseif kind == "more" then
         local s = math.max(3, math.floor(g / 3 + 0.5))
         for _, x in ipairs({ -s, 0, s }) do Bar(2, 2, x, 0) end
+    elseif kind == "play" then
+        local t = NewTriangle(f, g, g)
+        t:SetPoint("CENTER", 1, 0)
+        t:SetDirection("right")
+        f.bars[1] = t
     else
         -- chevron pointing right, turned to its direction (same shape as
         -- the fold chevron, scaled to the box)
@@ -129,8 +136,9 @@ local function NewGlyph(parent, kind, g)
 end
 
 -- Solid triangle (a rising or falling trend): a square texture with two
--- corners pulled together. t:SetDirection("up" | "down" | nil: hidden)
-local function NewTriangle(parent, w, h)
+-- corners pulled together. t:SetDirection("up" | "down" | "right" | nil:
+-- hidden)
+function NewTriangle(parent, w, h)
     local t = parent:CreateTexture(nil, "OVERLAY")
     t:SetColorTexture(1, 1, 1, 1)
     t:SetSize(w or 7, h or 6)
@@ -143,6 +151,10 @@ local function NewTriangle(parent, w, h)
         if dir == "up" then
             self:SetVertexOffset(1, half, 0)
             self:SetVertexOffset(3, -half, 0)
+        elseif dir == "right" then
+            local tall = self:GetHeight() / 2
+            self:SetVertexOffset(3, 0, -tall)
+            self:SetVertexOffset(4, 0, tall)
         else
             self:SetVertexOffset(2, half, 0)
             self:SetVertexOffset(4, -half, 0)

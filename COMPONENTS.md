@@ -58,6 +58,7 @@ win:Select("general")
 | One choice of 2 or 3 | `Segmented` | `Dropdown` |
 | One choice of 4 or more, or a list that changes | `Dropdown` | `Segmented` |
 | A font or texture | `Dropdown` with `UI.MediaList(kind)` | your own list of paths |
+| A sound | `Dropdown` with `UI.MediaList("sound")` and `play` | picking it to hear it |
 | One choice that is best seen (a shape, a style) | `Tiles` | `Dropdown` with names only |
 | A choice best seen as the real thing (a styled tooltip, a bar) | `Tiles` with `draw` | a picture of it |
 | A live sample of what the settings change | `Stage` (in a card, or in `win:AddSide`) | a screenshot texture |
@@ -185,7 +186,7 @@ place yourself (not a row). For card rows, use `Buttons`.
 
 **`UI.IconButton(parent, icon, size, onClick, opts)`**: small square button.
 `icon` is a drawn glyph (`"plus"`, `"minus"`, `"close"`, `"more"`, `"up"`,
-`"down"`, `"left"`, `"right"`) or any texture path or atlas. Size 16 (default)
+`"down"`, `"left"`, `"right"`, `"play"`) or any texture path or atlas. Size 16 (default)
 or 20. `opts.tip`, `opts.style = "danger"`, `opts.isOn()` lights it with the
 accent (a toggle such as lock or pin), `opts.confirm = true` asks first. Not
 a row; inside a card use `card:AddHeaderButton` or place it in a `UI.Row`.
@@ -250,7 +251,9 @@ card:Add(UI.Tiles(card, "Look", { { "flat", "Flat" }, { "blizzard", "Blizzard" }
 returns it (re-read on every open and refresh). With `font`, the choice is
 drawn in that font; with `texture` (path or atlas), a sample shows behind it.
 Over 14 choices it scrolls and opens on the current value. A value not in the
-list shows its file name.
+list shows its file name. `opts.play(value)` puts a small play button on every
+choice, and on the closed dropdown for the current one (sounds): the list stays
+open, so several can be heard before picking.
 
 **`UI.Anchor(parent, label, get, set, opts)`**: where one thing sits on
 another, picked on a small drawing of the other one. The 9 cells inside the

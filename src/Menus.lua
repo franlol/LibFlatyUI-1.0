@@ -109,6 +109,8 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     -- options = { { value, label, font, texture }, ... } or a function that
     -- returns it. With font, the option is drawn in that font; with texture
     -- (a file path or an atlas name), a sample of it is shown behind the option.
+    -- opts.play(value): a small play button on every option, and on the closed
+    -- dropdown for the current one (sounds). The list stays open.
     ---------------------------------------------------------------------------
     local MAX_ITEMS = 14
 
@@ -205,6 +207,8 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         it.t:SetPoint("LEFT", 4, 0)
         it.t:SetPoint("RIGHT", -4, 0)
         it.t:SetWordWrap(false)
+        it.play = UI.IconButton(it, "play", 14, function() m.onPlay(it.value) end)
+        it.play:SetPoint("RIGHT", -2, 0)
         it:SetScript("OnClick", function(self)
             local v, pick = self.value, m.onPick
             UI.CloseMenu()
@@ -214,7 +218,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         return it
     end
 
-    local function OpenList(owner, list, isCurrent, onPick)
+    local function OpenList(owner, list, isCurrent, onPick, onPlay)
         if lib.openMenu then
             local was = lib.openMenu.owner
             UI.CloseMenu()
@@ -222,7 +226,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         end
         if #list == 0 then return end
         local m = MenuFrame()
-        m.owner, m.list, m.isCurrent, m.onPick = owner, list, isCurrent, onPick
+        m.owner, m.list, m.isCurrent, m.onPick, m.onPlay = owner, list, isCurrent, onPick, onPlay
         m.shown = math.min(#list, MAX_ITEMS)
         m.maxOffset = math.max(0, #list - MAX_ITEMS)
         m.offset = 0
@@ -240,6 +244,8 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         for i = 1, m.shown do
             local it = MenuItem(m, i)
             it:SetWidth(itemW)
+            it.play:SetShown(onPlay ~= nil)
+            it.t:SetPoint("RIGHT", onPlay and -20 or -4, 0)
             it:Show()
         end
         for i = m.shown + 1, #m.items do m.items[i]:Hide() end
@@ -291,6 +297,11 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         b.arrow:SetPoint("RIGHT", -5, 0)
         b.arrow:SetOpen(true)
         r.button = b
+        if opts.play then
+            r.play = UI.IconButton(b, "play", 14, function() opts.play(get()) end)
+            r.play:SetPoint("RIGHT", -20, 0)
+            b.text:SetPoint("RIGHT", -38, 0)
+        end
 
         local function Opts() return type(options) == "function" and options() or options end
 
@@ -314,7 +325,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 set(v)
                 r.Refresh()
                 Changed()
-            end)
+            end, opts.play)
         end)
         r:SetScript("OnHide", function()
             if lib.openMenu and lib.openMenu.owner == b then UI.CloseMenu() end
