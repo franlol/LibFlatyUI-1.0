@@ -101,7 +101,12 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     --                                 titles go in the columns strip.
     --                                 A cell with chart = fn(item) -> data
     --                                 (see UI.Chart) draws a small chart
-    --                                 instead (a trend); height optional
+    --                                 instead (a trend); height optional.
+    --                                 A cell with check = fn(item) -> true,
+    --                                 false or nil (a dash: not possible) and
+    --                                 onCheck = fn(item, value) is a check
+    --                                 box; dim = fn(item) -> true: it dims
+    --                                 (on, but something else turns it off)
     --   opts.tag(item)             a third return true draws the tag filled
     --                                 (a pill in its color, dark text)
     --   opts.action = { text = fn(item) -> label or nil (no button),
@@ -213,7 +218,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             cols.cells = {}
             for i, c in ipairs(CELLS) do
                 local fs = UI.Text(cols, c[1] or "", T.labelFont, T.dim)
-                fs:SetJustifyH("RIGHT")
+                fs:SetJustifyH(c.check and "CENTER" or "RIGHT")
                 fs:SetWordWrap(false)
                 cols.cells[i] = fs
             end
@@ -420,6 +425,36 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             Changed()
         end
 
+        -- a check box in a value column; a dash where there is none
+        local function CheckCell(line, c)
+            local cell = CreateFrame("Frame", nil, line)
+            cell:SetHeight(h)
+            local box = CreateFrame("Button", nil, cell, "BackdropTemplate")
+            box:SetSize(14, 14)
+            box:SetPoint("CENTER")
+            box:SetHitRectInsets(-10, -10, -3, -3)
+            box.borderColor = T.border
+            UI.Backdrop(box, T.field)
+            box.mark = NewTick(box, A)
+            box:SetScript("OnEnter", function(self) Hover(self, true) end)
+            box:SetScript("OnLeave", function(self) Hover(self, false) end)
+            box:SetScript("OnClick", function()
+                if not line.item then return end
+                c.onCheck(line.item, not c.check(line.item))
+                Changed()
+            end)
+            cell.none = UI.Text(cell, "-", T.labelFont, T.disabled)
+            cell.none:SetPoint("CENTER")
+            function cell:Paint(item)
+                local state = c.check(item)
+                box:SetShown(state ~= nil)
+                self.none:SetShown(state == nil)
+                box.mark:SetShown(state and true or false)
+                box:SetAlpha(c.dim and c.dim(item) and 0.4 or 1)
+            end
+            return cell
+        end
+
         local function NewLine(i)
             local line = CreateFrame("Button", nil, r)
             line:SetHeight(h)
@@ -482,6 +517,8 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             for i, c in ipairs(CELLS) do
                 if c.chart then
                     line.cells[i] = UI.MiniChart(line, c.height or math.min(18, h - 6))
+                elseif c.check then
+                    line.cells[i] = CheckCell(line, c)
                 else
                     local fs = UI.Text(line, "")
                     fs:SetJustifyH("RIGHT")
@@ -827,6 +864,8 @@ lib.parts[#lib.parts + 1] = function(UI, P)
                 local fs = line.cells[k]
                 if c.chart then
                     fs:SetData(c.chart(item))
+                elseif c.check then
+                    fs:Paint(item)
                 else
                     fs:SetText(c.text and c.text(item) or "")
                     local cc = CellColor(c, item)

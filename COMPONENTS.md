@@ -88,6 +88,8 @@ win:Select("general")
 | The main action of a screen, done fast and often (buy, accept) | `BigButton` | a normal `Button` that moves with its row |
 | A few things to watch at a glance, each with its trend | `TileGrid` | a `List` with many columns |
 | Explaining something the label can't say | `Note` (or `tip` on the row) | a note that repeats the label |
+| The same few on/off values for every item of a table | `List` with `check` cells | a `CheckGroup` per item |
+| A setting that comes from a default until it is changed | any control with `own` | a "Default" choice in its list |
 | Grouping related options | `Card` | |
 | Splitting one card into named groups | `Heading` | a second card with 1 row |
 | Splitting one card without a name | `Separator` | an empty `Note` |
@@ -143,6 +145,7 @@ Rows take an `opts` table with:
 | `enableIf()` | false: the row is greyed out and ignores clicks |
 | `tip` | tooltip text when hovering the row or its controls, also when greyed (title = the label) |
 | `sub = true` | a sub-option: sits close under the row before it |
+| `own = { is, clear }` | the value can be inherited from a level above: while `is()` is true (set here) the label takes the accent, and an x after it runs `clear()` |
 
 Pass a new `opts` table to each control: constructors write into it.
 
@@ -348,7 +351,7 @@ shows `opts.rows` rows (default 8) and scrolls when longer.
 | `nameColor(item)` | `{r,g,b}`: name color (item quality) |
 | `sub(item)` | grey second line under the name; give the list `rowHeight` 30+ |
 | `iconSize`, `iconBorder(item)` | icon side (16); `{r,g,b}` 1 px frame around it |
-| `cells` | `{ { title, width, text = fn(item), color = fn or {r,g,b} }, ... }`: right-aligned value columns; titles go in the `columns` strip. A cell with `chart = fn(item)` draws a small chart of that data (see `Chart`) instead of a text. `arrow = fn(item)` returning "up" or "down" puts a solid triangle of the cell color before its text (a trend) |
+| `cells` | `{ { title, width, text = fn(item), color = fn or {r,g,b} }, ... }`: right-aligned value columns; titles go in the `columns` strip. A cell with `chart = fn(item)` draws a small chart of that data (see `Chart`) instead of a text. `arrow = fn(item)` returning "up" or "down" puts a solid triangle of the cell color before its text (a trend). A cell with `check = fn(item)` and `onCheck(item, value)` is a check box in its column; `check` returning nil shows a dash (not possible for that item), `dim = fn(item)` dims it (on, but turned off elsewhere) |
 | `tag(item)` | a third return `true` draws the tag filled (a pill) |
 | `action` | `{ text = fn(item), onClick(i, item), style = fn(item), enabled = fn(item), width }`: a button at the end of the row; `text` nil: no button. Its click is a real mouse click, so it may run actions the game protects (buying) |
 | `faded(item)` | the row's texts dim (done, gone) |
@@ -457,8 +460,9 @@ rows with `card:Add(row)`; they stack top to bottom.
   line. A section with no visible cards hides its title.
 - `page:Layout()` after building. Cards are parented to `page.content`.
 
-**`UI.Split(parent, leftWidth)`**: returns two one-column pages, a fixed-width
+**`UI.Split(parent, leftWidth, columns)`**: returns two pages, a fixed-width
 one on the left (usually a `List` to pick from) and the rest on the right.
+`columns` is for the right page (default 1).
 
 **`UI.Tabs(parent, list, onSelect)`**: text tabs with an accent underline.
 `list = { { key, label, dot = fn }, ... }`, `tabs:Select(key)`. `dot()` returning

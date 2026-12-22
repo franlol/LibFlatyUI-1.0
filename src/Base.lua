@@ -17,6 +17,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         accept = "Accept",
         cancel = "Cancel",
         reset = "Reset",
+        undo = "Undo this change",
         none = "None",
         pressKey = "Press a key",
         notBound = "Not bound",
@@ -78,17 +79,44 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         end
     end
 
+    local function Changed()
+        if UI.OnChange then UI.OnChange() end
+    end
+
+    -- opts.own: a setting that can come from a level above (see Row). The
+    -- label takes the accent while the value is set here, with a small
+    -- button after it that goes back to the inherited one.
+    local function PaintOwn(r)
+        local on = r.own.is() and true or false
+        r.label:SetTextColor(unpack(on and A or T.text, 1, 3))
+        if on and not r.undo then
+            r.undo = UI.IconButton(r, "close", 12, function()
+                r.own.clear()
+                if r.Refresh then r.Refresh(r) end
+                Changed()
+            end, { tip = S("undo") })
+            r.undo:SetFrameLevel(r:GetFrameLevel() + 10)
+        end
+        if r.undo then
+            r.undo:SetPoint("LEFT", r.label, "LEFT", r.label:GetStringWidth() + 6, 0)
+            r.undo:SetShown(on)
+        end
+    end
+
     local function Register(w)
         table.insert(UI.widgets, w)
+        if w.own and w.label then
+            local refresh = w.Refresh
+            w.Refresh = function(...)
+                if refresh then refresh(...) end
+                PaintOwn(w)
+            end
+        end
         if w.hasTip then PassHover(w) end
         w:HookScript("OnShow", function(self)
             if self.Refresh then self.Refresh(self) end
         end)
         return w
-    end
-
-    local function Changed()
-        if UI.OnChange then UI.OnChange() end
     end
 
     ---------------------------------------------------------------------------
@@ -126,12 +154,15 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         else f:SetBackdropBorderColor(unpack(f.borderColor or T.border)) end
     end
 
-    -- Base frame of every control
+    -- Base frame of every control.
+    -- opts.own = { is = fn, clear = fn }: for a value that can be inherited
+    -- (a default and what changes it). is() -> true: set here, so the label
+    -- takes the accent and an x after it runs clear().
     local function Row(parent, height, opts)
         local r = CreateFrame("Frame", nil, parent)
         r:SetSize(200, height)
         opts = opts or {}
-        r.showIf, r.enableIf, r.sub = opts.showIf, opts.enableIf, opts.sub
+        r.showIf, r.enableIf, r.sub, r.own = opts.showIf, opts.enableIf, opts.sub, opts.own
         if opts.tip then
             r:EnableMouse(true)
             r:SetMouseClickEnabled(false)

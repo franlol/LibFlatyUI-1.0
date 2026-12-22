@@ -411,9 +411,10 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     ---------------------------------------------------------------------------
     -- Split: two one-column pages side by side, a fixed-width one on the left
     -- (usually a list to pick from) and the rest on the right, with the same
-    -- gap as between cards. Returns leftPage, rightPage.
+    -- gap as between cards. columns: of the right page (default 1).
+    -- Returns leftPage, rightPage.
     ---------------------------------------------------------------------------
-    function UI.Split(parent, leftWidth)
+    function UI.Split(parent, leftWidth, columns)
         local left = CreateFrame("Frame", nil, parent)
         left:SetPoint("TOPLEFT")
         left:SetPoint("BOTTOMLEFT")
@@ -421,7 +422,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         local right = CreateFrame("Frame", nil, parent)
         right:SetPoint("TOPLEFT", left, "TOPRIGHT", T.cardGap, 0)
         right:SetPoint("BOTTOMRIGHT")
-        return UI.Page(left, 1), UI.Page(right, 1)
+        return UI.Page(left, 1), UI.Page(right, columns or 1)
     end
 
     ---------------------------------------------------------------------------
