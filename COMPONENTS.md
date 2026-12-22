@@ -146,7 +146,7 @@ Rows take an `opts` table with:
 | `enableIf()` | false: the row is greyed out and ignores clicks |
 | `tip` | tooltip text when hovering the row or its controls, also when greyed (title = the label) |
 | `sub = true` | a sub-option: sits close under the row before it |
-| `own = { is, clear, from }` | the value can be inherited from a level above: while `is()` is true (set here) the label takes the accent, and an x after it runs `clear()`. Else `from()` (optional) names where the value comes from, grey after the label |
+| `own = { is, from }` | the value can be inherited from a level above: while `is()` is true (set here) the label takes the accent; else `from()` (optional) names where the value comes from, grey after the label |
 
 Pass a new `opts` table to each control: constructors write into it.
 

@@ -17,7 +17,6 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         accept = "Accept",
         cancel = "Cancel",
         reset = "Reset",
-        undo = "Undo this change",
         none = "None",
         pressKey = "Press a key",
         notBound = "Not bound",
@@ -83,29 +82,15 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         if UI.OnChange then UI.OnChange() end
     end
 
-    -- opts.own: a setting that can come from a level above (see Row). The
-    -- label takes the accent while the value is set here, with a small
-    -- button after it that goes back to the inherited one.
+    -- opts.own: a setting that can come from a level above (see Row)
     local function PaintOwn(r)
         local on = r.own.is() and true or false
         r.label:SetTextColor(unpack(on and A or T.text, 1, 3))
-        if on and not r.undo then
-            r.undo = UI.IconButton(r, "close", 12, function()
-                r.own.clear()
-                if r.Refresh then r.Refresh(r) end
-                Changed()
-            end, { tip = S("undo") })
-            r.undo:SetFrameLevel(r:GetFrameLevel() + 10)
-        end
         local from = not on and r.own.from and r.own.from()
         if from and not r.from then r.from = UI.Text(r, "", T.labelFont, T.dim) end
         if r.from then
             r.from:SetText(from or "")
             r.from:SetPoint("LEFT", r.label, "LEFT", r.label:GetStringWidth() + 6, 0)
-        end
-        if r.undo then
-            r.undo:SetPoint("LEFT", r.label, "LEFT", r.label:GetStringWidth() + 6, 0)
-            r.undo:SetShown(on)
         end
     end
 
@@ -161,10 +146,10 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     end
 
     -- Base frame of every control.
-    -- opts.own = { is = fn, clear = fn }: for a value that can be inherited
+    -- opts.own = { is = fn, from = fn }: for a value that can be inherited
     -- (a default and what changes it). is() -> true: set here, so the label
-    -- takes the accent and an x after it runs clear(). from() -> text (or
-    -- nil): where an inherited value comes from, grey after the label.
+    -- takes the accent. from() -> text (or nil): where an inherited value
+    -- comes from, grey after the label.
     local function Row(parent, height, opts)
         local r = CreateFrame("Frame", nil, parent)
         r:SetSize(200, height)
