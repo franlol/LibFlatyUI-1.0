@@ -385,6 +385,22 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             return math.max(0, -y - gap)
         end
 
+        -- Hides the cards and rows whose showIf is now false. A refresh does
+        -- this before the controls read their values: a hidden one never reads.
+        function page:HideGone()
+            for _, band in ipairs(self.bands) do
+                for _, card in ipairs(band.cards) do
+                    if card.showIf and not card.showIf() then
+                        card:Hide()
+                    else
+                        for _, w in ipairs(card.rows or {}) do
+                            if w.showIf and not w.showIf() then w:Hide() end
+                        end
+                    end
+                end
+            end
+        end
+
         local busy, scrolls = false, false
         function page:Layout()
             local w, view = page:GetWidth(), page:GetHeight()

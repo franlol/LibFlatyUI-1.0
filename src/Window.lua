@@ -278,6 +278,9 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     -- Refresh every control (values, enabled state) and the visible pages
     ---------------------------------------------------------------------------
     function UI.RefreshAll()
+        for _, p in ipairs(UI.pages) do
+            if p:IsVisible() then p:HideGone() end
+        end
         for _, w in ipairs(UI.widgets) do
             -- addons may add plain tables { Refresh = fn }: those always run
             if w.Refresh and (not w.IsVisible or w:IsVisible()) then w.Refresh(w) end
