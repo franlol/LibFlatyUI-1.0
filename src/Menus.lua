@@ -109,6 +109,7 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     -- options = { { value, label, font, texture }, ... } or a function that
     -- returns it. With font, the option is drawn in that font; with texture
     -- (a file path or an atlas name), a sample of it is shown behind the option.
+    -- opts.button = { icon, onClick, tip }: an icon button beside the dropdown
     -- opts.play(value): a small play button on every option, and on the closed
     -- dropdown for the current one (sounds). The list stays open.
     ---------------------------------------------------------------------------
@@ -286,7 +287,11 @@ lib.parts[#lib.parts + 1] = function(UI, P)
         local r, top = LabeledRow(parent, label, 20, opts)
         local b = UI.Button(r, "", 150, 20)
         b:SetPoint("TOPLEFT", 0, top)
-        b:SetPoint("TOPRIGHT", 0, top)
+        b:SetPoint("TOPRIGHT", opts.button and -24 or 0, top)
+        if opts.button then
+            r.extra = UI.IconButton(r, opts.button.icon, 20, opts.button.onClick, { tip = opts.button.tip })
+            r.extra:SetPoint("TOPRIGHT", 0, top)
+        end
         b.text:ClearAllPoints()
         b.text:SetPoint("LEFT", 6, 0)
         b.text:SetPoint("RIGHT", -16, 0)

@@ -253,7 +253,8 @@ drawn in that font; with `texture` (path or atlas), a sample shows behind it.
 Over 14 choices it scrolls and opens on the current value. A value not in the
 list shows its file name. `opts.play(value)` puts a small play button on every
 choice, and on the closed dropdown for the current one (sounds): the list stays
-open, so several can be heard before picking.
+open, so several can be heard before picking. `opts.button = { icon, onClick,
+tip }` puts an icon button beside the dropdown.
 
 **`UI.Anchor(parent, label, get, set, opts)`**: where one thing sits on
 another, picked on a small drawing of the other one. The 9 cells inside the
