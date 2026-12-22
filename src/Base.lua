@@ -97,6 +97,12 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             end, { tip = S("undo") })
             r.undo:SetFrameLevel(r:GetFrameLevel() + 10)
         end
+        local from = not on and r.own.from and r.own.from()
+        if from and not r.from then r.from = UI.Text(r, "", T.labelFont, T.dim) end
+        if r.from then
+            r.from:SetText(from or "")
+            r.from:SetPoint("LEFT", r.label, "LEFT", r.label:GetStringWidth() + 6, 0)
+        end
         if r.undo then
             r.undo:SetPoint("LEFT", r.label, "LEFT", r.label:GetStringWidth() + 6, 0)
             r.undo:SetShown(on)
@@ -157,7 +163,8 @@ lib.parts[#lib.parts + 1] = function(UI, P)
     -- Base frame of every control.
     -- opts.own = { is = fn, clear = fn }: for a value that can be inherited
     -- (a default and what changes it). is() -> true: set here, so the label
-    -- takes the accent and an x after it runs clear().
+    -- takes the accent and an x after it runs clear(). from() -> text (or
+    -- nil): where an inherited value comes from, grey after the label.
     local function Row(parent, height, opts)
         local r = CreateFrame("Frame", nil, parent)
         r:SetSize(200, height)
