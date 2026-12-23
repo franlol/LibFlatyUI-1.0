@@ -252,6 +252,9 @@ lib.parts[#lib.parts + 1] = function(UI, P)
             if IsKeyPressIgnoredForBinding(key) then return end
             Record(key)
         end)
+        -- Setting OnKeyDown turns the keyboard on: only a listening field
+        -- may take keys, else every key pressed would be recorded
+        b:EnableKeyboard(false)
         b:SetScript("OnClick", function(_, button)
             local key = GetConvertedKeyOrButton(button)
             if listening == r and not (IsLeftMouseButton(button) or IsRightMouseButton(button)) then
