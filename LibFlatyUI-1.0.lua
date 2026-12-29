@@ -43,7 +43,7 @@
 --   in lib.internal (file level) and in P (inside an instance).
 -------------------------------------------------------------------------------
 
-local MAJOR, MINOR = "LibFlatyUI-1.0", 48
+local MAJOR, MINOR = "LibFlatyUI-1.0", 49
 local lib = LibStub:NewLibrary(MAJOR, MINOR)
 if not lib then
     -- an older copy: its other files skip too

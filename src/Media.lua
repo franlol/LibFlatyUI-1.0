@@ -172,10 +172,12 @@ function lib.SetBgTexture(tex, path)
     tex:SetShown(not none)
 end
 
--- Font from a saved value; the game's font when the file can't be used
+-- Font of a font string or a font object (CreateFont) from a saved value; the
+-- game's font when the file can't be used. A font object's SetFont returns
+-- nothing: only false means that it failed.
 function lib.SetFontFile(fs, path, size, flags)
     local p = lib.ResolveMedia(path) or STANDARD_TEXT_FONT
-    if not fs:SetFont(p, size, flags or "") then
+    if fs:SetFont(p, size, flags or "") == false then
         fs:SetFont(STANDARD_TEXT_FONT, size, flags or "")
     end
 end
